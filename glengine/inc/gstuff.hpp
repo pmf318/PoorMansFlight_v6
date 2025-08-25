@@ -107,10 +107,14 @@ public:
     VCExport static int writeHexToBinFile(GString in, GString outFile);
 
     VCExport static void xorEncrypt(char *data, int data_len);
+    VCExport static int runSystemCmd(GString cmd, GString &res, GString &err);
 
 
 private:
     GSeq <GString> lineSeq;
+#ifdef MAKE_VC
+    static int runWinCmd(const char* cmd, GString &res, GString &err);
+#endif
 };
 
 #endif

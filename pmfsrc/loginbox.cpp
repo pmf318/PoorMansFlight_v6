@@ -453,7 +453,7 @@ void LoginBox::okClicked()
         return;
     }
     int erc;
-    if( hostName == LGNBOX_ALL_DATABASES )
+    if( hostName == _LGNBOX_ALL_DATABASES )
     {
         GSeq <CON_SET*> conSetList;
         m_pIDSQL->getDataBases(&conSetList);
@@ -743,7 +743,7 @@ void LoginBox::fillDbNameCB(GString host)
     {
         deb("In seq, host: "+seqConSet.elementAtPosition(i)->Host+", db: "+seqConSet.elementAtPosition(i)->DB+", port: "+seqConSet.elementAtPosition(i)->Port);
         pCS = seqConSet.elementAtPosition(i);
-        if( (pCS->Host == hostName && pCS->Port == port) || host == LGNBOX_ALL_DATABASES)
+        if( (pCS->Host == hostName && pCS->Port == port) || host == _LGNBOX_ALL_DATABASES)
         {
             if( !sortSeq.contains(pCS->DB)) sortSeq.add(pCS->DB);
             deb("in seq: "+pCS->DB);
@@ -811,7 +811,7 @@ void LoginBox::fillHostNameCB(GString dbType)
     }
     sortSeq.sort();
     deb("fillDbNameCB, sorting done");
-    if( dbType == _DB2 || dbType == _DB2ODBC ) hostNameCB->addItem(LGNBOX_ALL_DATABASES);
+    if( dbType == _DB2 || dbType == _DB2ODBC ) hostNameCB->addItem(_LGNBOX_ALL_DATABASES);
     for( unsigned long i = 1; i <= sortSeq.numberOfElements(); ++i )
     {
         hostNameCB->addItem(sortSeq.elementAtPosition(i));
@@ -831,7 +831,7 @@ void LoginBox::fillHostNameCB(GString dbType)
 int LoginBox::nodeNameHasChanged(GString alias, GString hostName)
 {
     if( GString(dbTypeCB->currentText()) != _DB2) return 0;
-    if( hostName == LGNBOX_ALL_DATABASES ) return 0;
+    if( hostName == _LGNBOX_ALL_DATABASES ) return 0;
     GSeq <CON_SET*> csSeq;
     int rc = m_pIDSQL->getDataBases(&csSeq);
     if( rc )
@@ -878,7 +878,8 @@ void LoginBox::setDefaultCon()
     {
         pos = dbTypeCB->findText(pCS->Type);
         deb("DBType "+pCS->Type+", found at pos "+GString(pos));
-        if( pos < 0 ) pos = 0;
+		//DefaultCon is set but the plugin for this dbType cannot be loaded
+        if( pos < 0 ) return;
         dbTypeCB->setCurrentIndex(pos);
         getAllHosts();
     }
@@ -973,14 +974,25 @@ void LoginBox::setUidAndPwd(int pos)
     PMF_UNUSED(pos);
 
     passWordLE->setText("");
+
     GString dbName = dbNameCB->currentText();
     GString uid = userNameCB->currentText();
+    GString fullHost = hostNameCB->currentText();
     GSeq <CON_SET*> seqConSet;
     CON_SET * pCS;
     m_pConnSet->getStoredCons(dbTypeCB->currentText(), &seqConSet);
+
+
+    pCS = m_pConnSet->findConnSet(dbTypeCB->currentText(), dbName, getHost(fullHost), getPort(fullHost), uid );
+    if( !pCS ) return;
+    if( pCS->PwdCmd.length() )passWordLE->setText(pCS->PwdCmd);
+    passWordLE->setText(pCS->PWD);
+
+/*
     for( int i = 1; i <= seqConSet.numberOfElements(); ++i )
     {
         pCS = seqConSet.elementAtPosition(i);
+        if( host != _LGNBOX_ALL_DATABASES && host != pCS->Host+":"+pCS->Port ) continue;
         if( pCS->DB == dbName && pCS->UID == uid)
         {
             if( pCS->PwdCmd.length() )passWordLE->setText(pCS->PwdCmd);
@@ -988,6 +1000,7 @@ void LoginBox::setUidAndPwd(int pos)
             passWordLE->setText(pCS->PWD);
         }
     }
+*/
 }
 void LoginBox::getConnDataSlot(int pos)
 {
@@ -996,13 +1009,26 @@ void LoginBox::getConnDataSlot(int pos)
 
     userNameCB->clear();
     GString dbName = dbNameCB->currentText();
+    GString host = hostNameCB->currentText();
 
     GSeq <CON_SET*> seqConSet;
     CON_SET * pCS;
-    m_pConnSet->getStoredCons(dbTypeCB->currentText(), &seqConSet);
+
+    seqConSet = m_pConnSet->filteredSet(dbTypeCB->currentText(), dbName, getHost(host), getPort(host));
     for( int i = 1; i <= seqConSet.numberOfElements(); ++i )
     {
         pCS = seqConSet.elementAtPosition(i);
+        userNameCB->addItem(pCS->UID);
+    }
+    setUidAndPwd(0);
+    return;
+
+    m_pConnSet->getStoredCons(dbTypeCB->currentText(), &seqConSet);
+
+    for( int i = 1; i <= seqConSet.numberOfElements(); ++i )
+    {        
+        pCS = seqConSet.elementAtPosition(i);
+        if( host != _LGNBOX_ALL_DATABASES && host != pCS->Host+":"+pCS->Port ) continue;
         if( pCS->DB == dbName )
         {
             userNameCB->addItem(pCS->UID);

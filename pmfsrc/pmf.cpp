@@ -286,7 +286,9 @@ void Pmf::reconnectTimerEvent()
             err = pTE->reconnect(&conSet);
             if( err.length() )
             {
+                deb("reconnecting tab #"+GString(i)+", got err: "+err);
                 reconnectTimer->stop();
+                deb("reconnecting tab #"+GString(i)+", stopping timer due to err");
                 msg(err+"\n\nNote: You have set '"+m_gstrPwdCmd+"' for this connection.\nPlease check this script for errors.");
                 return;
             }
@@ -299,8 +301,9 @@ GString Pmf::getPwdFromCmd(GString cmd, GString *pwd)
 {
     if( cmd.strip().length() == 0 )return "";
     GString res, err;
-    Helper::runCommandInProcess(cmd, res, err);
 
+    GStuff::runSystemCmd(cmd, res, err);
+    //Helper::runCommandInProcess(cmd, res, err);
     *pwd = res.stripTrailing('\r').stripTrailing('\n').stripTrailing('\r');
     if( err.length() )
     {
@@ -748,8 +751,8 @@ void Pmf::setStyle()
 		
         //!DARK w->setPalette(m_qPalette);
     }
-    if( GString(action->text()).occurrencesOf(_DARK_THEME))msg("Note: DarkMode will only work when DarkMode is enabled system-wide.\nChanges take effect after restart.");
-    else msg("Changes take effect after restart.");
+    if( GString(action->text()).occurrencesOf(_DARK_THEME))msg("Note: DarkMode will only work when DarkMode is enabled system-wide.\nChanges take effect after restarting PMF");
+    else msg("Changes take effect after restarting PMF");
 }
 
 
@@ -951,8 +954,8 @@ void Pmf::setColorScheme(PmfColorScheme scheme, QPalette palette)
     m_qPalette = palette;
 }
 PmfColorScheme Pmf::getColorScheme()
-{	
-return PmfColorScheme::Standard;
+{
+    return PmfColorScheme::Standard;
     return m_iColorScheme;
 }
 
@@ -1133,6 +1136,30 @@ int Pmf::loginClicked()
     m_strHistTableName = histTableName();
 	deb("loginClicked, restoring...");
     setFontFromSettings();
+
+    if( m_pIDSQL->getDBType() == ODBCDB::POSTGRES )
+    {
+        GString cltEnc = Helper::getCurrentClientEncoding(m_pIDSQL);
+        GString srvEnc = Helper::getCurrentServerEncoding(m_pIDSQL);
+        if( cltEnc != srvEnc )
+        {
+            GString msg ="Client encoding ("+cltEnc+") differs from server encoding ("+srvEnc+"). \n\n"
+                    "This might lead to all sorts of problems.\n"
+                    "To fix this, go to Menu->Settings->Encoding";
+
+            Helper::showHintMessage(this, 1004, msg);
+            /*
+            GString msg ="Client encoding ("+cltEnc+") differs from server encoding ("+srvEnc+"). Fix this?\n\n"
+                    "Note: Encoding will be changed for this session only.\nTo make this permanent, go to\n"
+                    "Menu->Settings->Encoding";
+            if( QMessageBox::question(m_tabWdgt, "PMF", msg, QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes )
+            {
+                m_pIDSQL->setEncoding(srvEnc);
+            }
+            */
+        }
+    }
+
 
     if( !restorePrevious() )
     {
@@ -1328,6 +1355,7 @@ void Pmf::exportData()
     if( !m_gstrPrevExportPath.length() ) m_gstrPrevExportPath = m_gstrPrevImportPath;
 
     ExportBox * foo = new ExportBox(m_pIDSQL, this, &m_gstrPrevExportPath);
+    foo->setGDebug(m_pGDeb);
     foo->setSelect(pTE->lastSqlSelectCmd(), pTE->currentTable() );
     foo->exec();
 }
@@ -1840,7 +1868,7 @@ void Pmf::checkBoxAction()
     }
     QSettings settings(_CFG_DIR, "pmf6");
 
-    if( action == m_actTextCompleter) msg("Changes take effect after restart");
+    if( action == m_actTextCompleter) msg("Changes take effect after restarting PMF");
     else if( action == m_actCountAllRows && action->isChecked()) msg("Enabling this will do a \nSELECT COUNT(*) FROM <table>\nthe result will be displayed at the bottom in the 'info' field.\n\nBe aware that this may take a lot of time." );
     else if( action == m_actConvertGuid && action->isChecked()) msg("Enabling this will convert GUIDs between DB2, SqlServer and Postgres format.\nOnly useful when copying&pasting between those databases." );
     else if( action == m_actAutoLoadTable ) msg("- Enabled: When you select a table (from the drop-down), it will automatically load.\n- Disabled: After selecting a table, you need to click 'Open' to load it. Use this to avoid long loading times." );

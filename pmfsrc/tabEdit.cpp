@@ -916,7 +916,7 @@ void TabEdit::getUserAction()
 
         if( !pItem ) return;
         GString col = m_pMainDSQL->hostVariable(pItem->column()-1);
-        s = s.change("@COL@", col).change("@TABLE@", currentTable()).change("@DATA@", pItem->text());
+        s = s.change("@COL@", col).change("@TABLE@", currentTable()).change("@DATA@", getItemText(pItem));
     }
 
     m_pPMF->createNewTab(s, 1);
@@ -1541,7 +1541,7 @@ GString TabEdit::deleteThisRow(long pos, DSQLPlugin * pDSQL, GSeq<GString> *unqC
         {
             item = mainWdgt->item(pos, i+1);
             if( !item ) break;
-            val = item->text();
+            val = getItemText(item);
             pDSQL->convToSQL(val);
             col = wrap(m_pMainDSQL->hostVariable(i));
 
@@ -1945,9 +1945,11 @@ void *TabEdit::threadedStuff(void * arg)
 
 void TabEdit::reload(GString cmd, long maxRows)
 {
-    deb(__FUNCTION__, "start");
-    if( !cmd.length() && cmdLineLE->toPlainText().length() ) cmd = cmdLineLE->toPlainText();
+    deb(__FUNCTION__, "start, cmd in: "+cmd);
+    if( !cmd.length() && cmdLineLE->toPlainText().length() ) cmd = getTxtEditText(cmdLineLE);
+    deb(__FUNCTION__, "cmd cmdLE checked: "+cmd);
     if( !cmd.length() ) return;
+	
 
     addToStoreCB(cmd);
     m_gstrSQLCMD = cmd;
@@ -2085,7 +2087,8 @@ void TabEdit::initDSQL(long maxRows)
     else
     {
         deb(__FUNCTION__, "initialising...");
-        m_pMainDSQL->initAll(m_gstrSQLCMD, maxRows);
+        m_gstrSqlErr = m_pMainDSQL->initAll(m_gstrSQLCMD, maxRows);
+        printf("m_gstrSQLCMD: \n", (char*) m_gstrSQLCMD);
         deb(__FUNCTION__, "initialised, err: "+m_gstrSqlErr);
     }
 
@@ -2112,7 +2115,10 @@ void TabEdit::showData()
     QApplication::restoreOverrideCursor();
     //Display errors, but try and fill tableWidget anyway. At least set columns.
 
-    if( m_gstrSqlErr.strip().length() ) msg(m_gstrSqlErr);
+    if( m_gstrSqlErr.strip().length() ) 
+	{
+        msg(m_gstrSqlErr);
+	}
 
 
     deb(__FUNCTION__, "pos1");
@@ -2127,7 +2133,7 @@ void TabEdit::showData()
 
     //first two (additional) columns are needed for mapping and action
     mainWdgt->setColumnCount(m_pMainDSQL->numberOfColumns()+2);
-    GString s;
+    GString cellData;
     int rc;
     deb(__FUNCTION__, "pos2");
     QTableWidgetItem * pItem;
@@ -2180,43 +2186,49 @@ void TabEdit::showData()
             else
             {
                 //s = pLine->rowElement(j-1);
-                s = m_pMainDSQL->dataAtCrs(j-1);
-                //deb(__FUNCTION__, "row "+GString(i)+", col "+GString(j)+", data: "+s);
+                cellData = m_pMainDSQL->dataAtCrs(j-1);
+                //deb(__FUNCTION__, "row "+GString(i)+", col "+GString(j)+", data: "+cellData);
                 pItem = new PmfTableWidgetItem();
 
                 ///Alphabetical sorting of numbers kind of irritates
                 //if( s.isDigits()  ) pItem->setData(Qt::DisplayRole, qlonglong(s.asLong()));
                 //if( displayAsNumber(j-1) && s.isDigits() ) pItem->setData(Qt::DisplayRole, qlonglong(s.asLong()));
 
-                if( displayAsNumber(j-1) && s.isDigits() )
-                {                    
-                    pItem->setData(Qt::DisplayRole, qlonglong(s.asLongLong()));
+                if( displayAsNumber(j-1) && cellData.isDigits() )
+                {
+                    pItem->setData(Qt::DisplayRole, qlonglong(cellData.asLongLong()));
                     pItem->setTextAlignment( Qt::AlignRight | Qt::AlignVCenter );
                 }
-                else if( displayAsNumber(j-1) && GString(s).removeAll('.').removeAll('E').removeAll('+').isDigits() )
+                else if( displayAsNumber(j-1) && GString(cellData).removeAll('.').removeAll('E').removeAll('+').isDigits() )
                 {
+                    deb(__FUNCTION__, "displ. as E-number");
                     //pItem->setData(Qt::EditRole,   QVariant(s.asDecimal()));
-                    pItem->setData(Qt::EditRole, QVariant(s.toQS()));
+                    pItem->setData(Qt::EditRole, QVariant(cellData.toQS()));
                     //pItem->setData(Qt::EditRole, QVariant(s.asDouble()));
                     pItem->setTextAlignment( Qt::AlignRight | Qt::AlignVCenter);
                 }
                 else
                 {
+                    deb(__FUNCTION__, "displ. as text");
                     #if QT_VERSION >= 0x060000
-                    //pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit(QString((char*)s).toUtf8()));
-					//pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit(QString((char*)s).toLocal8Bit()));
-					
-//					QString dt = QString::fromLocal8Bit((const char*) s, s.length());
-//					pItem->setData(Qt::DisplayRole, dt);
-					
-					pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit((const char*) s, s.length()));
-					
+					deb(__FUNCTION__, "have v6, cell: "+cellData);
+                        #ifdef UTF8_IN_GUI
+                        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) pItem->setData(Qt::DisplayRole, QString::fromUtf8((const char*) cellData, cellData.length()));
+                        else pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit((const char*) cellData, cellData.length()));
+                        #else
+                        pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit((const char*) cellData, cellData.length()));
+                        #endif
+					//msg("Setting val done");
                     #else
-                    pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit(s));
+                        #ifdef UTF8_IN_GUI
+                        deb(__FUNCTION__, "have v5, cell: "+cellData);
+                        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES )pItem->setData(Qt::DisplayRole, QString::fromUtf8(cellData));
+                        else pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit(cellData));
+                        #else
+                        pItem->setData(Qt::DisplayRole, QString::fromLocal8Bit((const char*) cellData, cellData.length()));
+                        #endif
                     #endif
-                    //pItem->setData(Qt::DisplayRole, QString::fromUtf8(s));
-                    //pItem->setData(Qt::DisplayRole, QString::fromLatin1(s));
-                    if( addColorizedHints(j-1, pItem, s) ) hint = 2;
+                    if( addColorizedHints(j-1, pItem, cellData) ) hint = 2;
                 }
                 //deb(__FUNCTION__, "From cell: "+pItem->text());
                 //Disable editing: Or rather not: Must be able to set NULL in XML column
@@ -2460,22 +2472,33 @@ int TabEdit::addColorizedHints(int col, QTableWidgetItem *pItem, GString data)
     }
     else if(data[1] == '\'' || data[data.length()] == '\'')
     {
-        if( m_iUseColorScheme == PmfColorScheme::Standard)setBackGrdColor(pItem, _ColorApos);
-        else setBackGrdColor(pItem, _ColorAposDark);
+        //if( m_iUseColorScheme == PmfColorScheme::Standard)setBackGrdColor(pItem, _ColorApos);
+        //else setBackGrdColor(pItem, _ColorAposDark);
+
+        if( Helper::isSystemDarkPalette() ) setBackGrdColor(pItem, _ColorAposDark);
+        else setBackGrdColor(pItem, _ColorApos);
+
         pItem->setToolTip("Apostrophe at start/end of data. Intentional?");
         ret = 1;
     }
     else if( (data[1] == ' ' || data[data.length()] == ' ') && !m_pMainDSQL->isFixedChar(col) )
     {
-        if( m_iUseColorScheme == PmfColorScheme::Standard)setBackGrdColor(pItem, _ColorBlanks);
-        else setBackGrdColor(pItem, _ColorBlanksDark);
+        //if( m_iUseColorScheme == PmfColorScheme::Standard) setBackGrdColor(pItem, _ColorBlanks);
+        //else setBackGrdColor(pItem, _ColorBlanksDark);
+
+        if( Helper::isSystemDarkPalette() ) setBackGrdColor(pItem, _ColorBlanksDark);
+        else setBackGrdColor(pItem, _ColorBlanks);
         pItem->setToolTip("Blank(s) at start/end of data. Intentional?");
         ret = 1;
     }
     else if( data.occurrencesOf(' ') && !m_pMainDSQL->isXMLCol(col) && !m_pMainDSQL->isFixedChar(col) && !m_pMainDSQL->isDateTime(col) )
     {
-        if( m_iUseColorScheme == PmfColorScheme::Standard)setBackGrdColor(pItem, _ColorBlanksInside);
-        else setBackGrdColor(pItem, _ColorBlanksDark);
+        //if( m_iUseColorScheme == PmfColorScheme::Standard)setBackGrdColor(pItem, _ColorBlanksInside);
+        //else setBackGrdColor(pItem, _ColorBlanksDark);
+
+        if( Helper::isSystemDarkPalette() ) setBackGrdColor(pItem, _ColorBlanksDark);
+        else setBackGrdColor(pItem, _ColorBlanksInside);
+
         pItem->setToolTip("Blank(s) inside data. Intentional?");
         ret = 1;
     }
@@ -2672,15 +2695,15 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
     deb(__FUNCTION__, "start");
     GSeq <GString> lobFileSeq;
     GSeq <long> lobTypeSeq;
-    GString col, cmd, oldVal, newVal, whr, someLobFile;
-    int row, itemCol;
+    GString col, cmd, whr, someLobFile;
+    GString oldVal, newVal;
+    int row;
     int params = 0, changedCols = 0;
     int tableHasUniqueKey = unqCols->numberOfElements();
 
     GString errMsg = "Invalid cell item encountered.\nYou are probably working on a sub-select:\nUpdates will (usually) not work here ";
     if( !pItem ) return errMsg;
     row = pItem->row();
-    itemCol = pItem->column();
     if( pItem->row() < 0 ) return errMsg;
     if( !mainWdgt->item(pItem->row(), 0 ) ) return errMsg;
 
@@ -2744,11 +2767,11 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
         if( newVal != oldVal )
         {
             if( m_pMainDSQL->isForBitCol(i) >= 3 && GString(newVal).upperCase() != "NULL") newVal = Helper::formatForHex(m_pMainDSQL, newVal);
-            cmd += col + "=" + newVal +",";
+            cmd += col + "=" + GString(newVal) +",";
             changedCols++;
         }
         //WHERE CLAUSE
-        deb(__FUNCTION__, "col "+GString(i)+": oldVal: "+oldVal+", isXml: "+GString(m_pMainDSQL->isXMLCol(i))+", isLob: "+GString(m_pMainDSQL->isLOBCol(i)+", isTrunc: "+GString(m_pMainDSQL->isTruncated(pos, i))+", isLong: "+GString(m_pMainDSQL->isLongTypeCol(i))+", isGraph: "+GString(m_pMainDSQL->simpleColType(i) == CT_GRAPHIC)));
+        deb(__FUNCTION__, "col "+GString(i)+": oldVal: "+GString(oldVal)+", isXml: "+GString(m_pMainDSQL->isXMLCol(i))+", isLob: "+GString(m_pMainDSQL->isLOBCol(i)+", isTrunc: "+GString(m_pMainDSQL->isTruncated(pos, i))+", isLong: "+GString(m_pMainDSQL->isLongTypeCol(i))+", isGraph: "+GString(m_pMainDSQL->simpleColType(i) == CT_GRAPHIC)));
         if( oldVal.subString(1, 6) == "@DSQL@" || m_pMainDSQL->isXMLCol(i) || m_pMainDSQL->isLOBCol(i)) continue;
 
         if( GString(oldVal).upperCase() == "NULL" ) oldVal = " IS NULL ";
@@ -2756,7 +2779,7 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
         else if( m_pMainDSQL->simpleColType(i) == CT_GRAPHIC && GString(oldVal).upperCase() != "NULL" ) oldVal = "=VARGRAPHIC("+oldVal+") ";
         else oldVal = " = " +oldVal;
         //Note to self: No "else" here (stumbled over this twice)
-        whr += col + oldVal + " AND ";
+        whr += col + GString(oldVal) + " AND ";
     }
     deb(__FUNCTION__, "changedCols: "+GString(changedCols)+", whr: "+whr);
     if( !changedCols ) return "";
@@ -2774,7 +2797,6 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
     {
         return changeRowByCursor(pDSQL, cmd, whr, &lobFileSeq, &lobTypeSeq);
     }
-    //msg("::updateRow cmd: "+cmd+whr);
 
     deb(__FUNCTION__, " (nearly) done, cmd: "+cmd+whr);
     if( 0 == params )
@@ -3018,11 +3040,15 @@ GString TabEdit::insertRow(QTableWidgetItem* pItem, DSQLPlugin * pDSQL)
         if (newVal == _IDENTITY || isIdentityColumn(m_pMainDSQL->hostVariable(i)) ) newVal = "";
         if( newVal.strip().length()) cmd += wrap(m_pMainDSQL->hostVariable(i)) +",";
     }
+
     cmd = cmd.stripTrailing(",") + ") VALUES (";
     for( unsigned i = 1; i <= m_pMainDSQL->numberOfColumns(); ++ i )
     {
         deb(__FUNCTION__, "Col #"+GString(i)+", SqlType: "+GString(m_pMainDSQL->sqlType(i)));
         newVal = Helper::formatItemText(m_pMainDSQL, mainWdgt->item(pItem->row(), i+1)).strip();
+
+        //OK: if( i == 2 )newVal = "'\u00A9 test'";
+
         if( !newVal.length() || newVal == "NULL" ) continue;
         if( !m_pMainDSQL->isForBitCol(i) ) pDSQL->convToSQL(newVal); //Replace "'" with "''"
 
@@ -3458,8 +3484,6 @@ GString TabEdit::okClick()
 {
     deb(__FUNCTION__, "start");
     if( m_iLockAll ) return "";
-
-
     if( cmdLineLE->toPlainText().trimmed().length() == 0 )
     {
         fill();
@@ -3469,11 +3493,10 @@ GString TabEdit::okClick()
     mainWdgt->blockSignals( true );
     m_iLockAll = 1;
     setButtonState(false);
-    GString cmd = cmdLineLE->toPlainText();
+    GString cmd = getTxtEditText(cmdLineLE);
 
     deb(__FUNCTION__, "calling reload, cmd: "+cmd);
     setTableNameFromStmt(cmd);
-
     reload(cmd);
     if( !m_gstrSqlErr.length())
     {
@@ -3499,11 +3522,12 @@ void TabEdit::setCmdLine(GString cmd)
     GString table;
     if( cmd.occurrencesOf(_LAST_SQL_TABLE) )
     {
-        cmdLineLE->setText(cmd.subString(1, cmd.indexOf(_LAST_SQL_TABLE)-1));
+        //cmdLineLE->setText(cmd.subString(1, cmd.indexOf(_LAST_SQL_TABLE)-1));
+		setTxtEditText(cmdLineLE, cmd.subString(1, cmd.indexOf(_LAST_SQL_TABLE)-1) );
         table = cmd.subString(cmd.indexOf(_LAST_SQL_TABLE)+_LAST_SQL_TABLE.length(), cmd.length()).strip().stripTrailing("]");
         if( !cmd.occurrencesOf("<Select")  ) setCurrentTable(table);
     }
-    else cmdLineLE->setText(cmd);
+    else setTxtEditText(cmdLineLE, cmd);
 }
 
 GString TabEdit::firstHistLine()
@@ -3575,7 +3599,7 @@ void TabEdit::clearButtonClicked()
 /*****************************************************
 *
 *****************************************************/
-void TabEdit::msg(QString txt)
+void TabEdit::msg(GString txt)
 {
     Helper::msgBox(this, "pmf", txt);
     //QMessageBox::information(this, "pmf", txt);
@@ -4150,7 +4174,6 @@ GString TabEdit::currentTable(int wrapped)
     //DB2 & POSTGRES
     if( wrapped )  return "\""+ schemaCB->currentText()+"\".\""+tableCB->currentText()+"\"";
     else return schemaCB->currentText()+"."+tableCB->currentText();
-
 }
 /*****************************************************
 *
@@ -4196,7 +4219,7 @@ GString TabEdit::getDB()
 void TabEdit::loadBookmark(GString table, GString cmd)
 {
     setCurrentTable(table);
-    cmdLineLE->setText(cmd);
+	setTxtEditText(cmdLineLE, cmd);
     reload(cmd);
     fillSelectCBs();
     addToCmdHist(cmd);
@@ -4206,14 +4229,15 @@ void TabEdit::loadBookmark(GString table, GString cmd)
 *****************************************************/
 void TabEdit::setCmdText(GString cmd)
 {
-    cmdLineLE->setText(cmd);
+	setTxtEditText(cmdLineLE, cmd);
 }
 /*****************************************************
 *
 *****************************************************/
 GString TabEdit::getCmdText()
 {
-    return cmdLineLE->toPlainText();
+	return getTxtEditText(cmdLineLE);
+    //return cmdLineLE->toPlainText();
 }
 
 /*****************************************************
@@ -4342,7 +4366,8 @@ void TabEdit::filterCurrentCell(int mode)
     //int col = mainWdgt->currentItem()->column()-1;
     int col = pItem->column()-1;
 
-    GString val = GString(pItem->text());
+
+    GString val = getItemText(pItem);
     if( val.occurrencesOf("@DSQL@") || (m_pMainDSQL->isXMLCol(col) && val != "NULL") )
     {
         msg("Data in this cell cannot be used as constraint.");
@@ -4362,7 +4387,7 @@ void TabEdit::filterCurrentCell(int mode)
     m_gstrLastFilter = cmd;
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+	setTxtEditText(cmdLineLE, cmd);
 
 }
 
@@ -4384,8 +4409,8 @@ void TabEdit::slotRightClickActionAddConstraint()
     //Remember: There are 2 invisible columns!
     //int col = mainWdgt->currentItem()->column()-1;
     int col = pItem->column()-1;
-    GString cmd = cmdLineLE->toPlainText();
-    GString val = GString(pItem->text());
+    GString cmd = getTxtEditText(cmdLineLE);
+    GString val = getItemText(pItem);
 
     if( val.occurrencesOf("@DSQL@") || (m_pMainDSQL->isXMLCol(col) && val != "NULL"))
     {
@@ -4408,7 +4433,8 @@ void TabEdit::slotRightClickActionAddConstraint()
     m_gstrLastFilter = cmd;
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+	setTxtEditText(cmdLineLE, cmd);
+    
 
 }
 
@@ -4428,7 +4454,7 @@ void TabEdit::slotRightClickActionRow()
     {
         col = wrap(m_pMainDSQL->hostVariable(i)); //HostVariable, i.e. columnName
         //Remember: There are 2 invisible columns!
-        val = mainWdgt->item(row, i+1)->text();
+        val = getItemText(mainWdgt->item(row, i+1));
         if( m_pMainDSQL->isForBitCol(i) >= 3 && val != "NULL" ) val =  Helper::formatForHex(m_pMainDSQL, val);
         if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  || m_pMainDSQL->isXMLCol(i) ) continue;
         if( val == "NULL") cmd += col + " IS NULL AND ";
@@ -4442,7 +4468,8 @@ void TabEdit::slotRightClickActionRow()
     cmd = cmd.stripTrailing(" AND ");
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+	setTxtEditText(cmdLineLE, cmd);
+    //cmdLineLE->setText(cmd);
     delete pDSQL;
 
 }
@@ -4455,8 +4482,7 @@ void TabEdit::slotRightClickGroup()
     GString cmd = "SELECT "+colName+", COUNT(*) AS \"[Count]\" FROM "+currentTable()+" GROUP BY "+colName+" ORDER BY "+colName;
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
-
+	setTxtEditText(cmdLineLE, cmd);
 }
 
 
@@ -4470,7 +4496,7 @@ void TabEdit::slotRightClickDistinct()
     GString cmd = "SELECT DISTINCT("+colName+") FROM "+currentTable()+" ORDER BY "+colName;
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+    setTxtEditText(cmdLineLE, cmd);
 }
 
 void TabEdit::slotRightClickActionBitHide()
@@ -4530,7 +4556,7 @@ void TabEdit::slotRightClickNotNull()
     GString cmd = "SELECT * FROM "+currentTable()+" WHERE "+colName+" IS NOT NULL";
     reload(cmd);
     addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+    setTxtEditText(cmdLineLE, cmd);
 }
 
 void TabEdit::slotRightClickUpdate()
@@ -4559,7 +4585,7 @@ void TabEdit::slotRightClickUpdate()
     m_pExtSQL->setCmd(cmd, orgFilter);
     m_pExtSQL->findText(placeHolder);
     m_pExtSQL->show();
-    delete m_pExtSQL;
+
     /*
     m_pExtSQL->exec();
     if( orgFilter.length())
@@ -4644,6 +4670,56 @@ void TabEdit::slotLineEditUpdate()
 
 }
 
+GString TabEdit::getLineEditText(QLineEdit* pLE, int toUpper)
+{
+#ifdef UTF8_IN_GUI
+    if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) return toUpper ? GString(pLE->text().toUpper(), GString::UTF8) : GString(pLE->text(), GString::UTF8);
+#endif
+    return toUpper ? pLE->text().toUpper() : pLE->text();
+}
+
+void TabEdit::setLineEditText(QLineEdit* pLE, GString txt)
+{
+#ifdef UTF8_IN_GUI
+    if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) pLE->setText(txt.fromUtf8());
+    else pLE->setText(txt);
+#else
+    pLE->setText(txt);
+#endif
+}
+
+GString TabEdit::getTxtEditText(TxtEdit* pTE)
+{
+#ifdef UTF8_IN_GUI
+    if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) return GString(pTE->toPlainText(), GString::UTF8);
+#endif
+    return pTE->toPlainText();
+}
+
+void TabEdit::setTxtEditText(TxtEdit* pTE, GString txt)
+{
+#ifdef UTF8_IN_GUI
+	if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) pTE->setText(txt.fromUtf8());
+	else pTE->setText(txt);
+#endif
+    pTE->setText(txt);
+}
+
+GString TabEdit::getItemText(QTableWidgetItem* pItem)
+{
+#ifdef UTF8_IN_GUI
+	if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) return GString(pItem->text(), GString::UTF8);
+#endif
+    return pItem->text();
+}
+
+void TabEdit::setItemText(QTableWidgetItem* pItem, GString txt)
+{
+	
+}
+
+
+
 void TabEdit::slotLineEditFilter()
 {
 
@@ -4653,9 +4729,10 @@ void TabEdit::slotLineEditFilter()
         actionsMenu.close();
         return;
     }    
-    GString val = pLineEditFilterAction->lineEdit()->text().toUpper();
+    GString val = getLineEditText(pLineEditFilterAction->lineEdit(), 1);
+    //if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) val = GString(pLineEditFilterAction->lineEdit()->text().toUpper(), GString::UTF8);
+    //else val = pLineEditFilterAction->lineEdit()->text().toUpper();    
     if( !val.strip().length() ) return;
-
     int addToCmd = 0;
     if( val[1] == '+' && cmdLineLE->toPlainText().length() )
     {
@@ -4745,21 +4822,28 @@ void TabEdit::slotLineEditFilter()
     }
 
     GString cmd;
-    if( addToCmd && cmdLineLE->toPlainText().length() )
+    if( addToCmd && getTxtEditText(cmdLineLE).length() )
     {
-        cmd = GString(cmdLineLE->toPlainText()) + " AND "+modifier1+"("+wrap(m_pMainDSQL->hostVariable(col))+modifier2+")"+val;
+        //cmd = GString(cmdLineLE->toPlainText()) + " AND "+modifier1+"("+wrap(m_pMainDSQL->hostVariable(col))+modifier2+")"+val;
+		cmd = getTxtEditText(cmdLineLE) + " AND "+modifier1+"("+wrap(m_pMainDSQL->hostVariable(col))+modifier2+")"+val;
     }
     else cmd = "SELECT * FROM "+currentTable()+" WHERE "+modifier1+"("+wrap(m_pMainDSQL->hostVariable(col))+modifier2+")"+val;
     m_gstrLastFilter = cmd;
+    deb("Calling reload for "+cmd);
     reload(cmd);
-    addToCmdHist(cmd);
-    cmdLineLE->setText(cmd);
+    //reload(cmd);
+    addToCmdHist(cmd);	
+    deb("setTxtEdit to "+cmd);
+    setTxtEditText(cmdLineLE, cmd);
+    printf("cmdLineLE: %s\n", (char*) cmd);
     actionsMenu.close();
+
 }
 
 void TabEdit::addToCmdHist(GString cmd)
 {
     cmd = cmd.strip();
+    //if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES )  cmd = cmd.fromUtf8();
 
     //don't store if it's the same cmd as last time
     if( m_seqCmdHist.numberOfElements() > 0 )
@@ -5033,7 +5117,7 @@ GString TabEdit::createConstraintForThisItem(QTableWidgetItem* pItem)
     {
         col = wrap(m_pMainDSQL->hostVariable(i)); //HostVariable, i.e. columnName
         //Remember: There are 2 invisible columns!
-        val = mainWdgt->item(row, i+1)->text();
+        val = getItemText( mainWdgt->item(row, i+1));
         if( m_pMainDSQL->isForBitCol(i) >= 3 && val != "NULL" ) val = Helper::formatForHex(m_pMainDSQL, val);
         m_pMainDSQL->convToSQL(val);
         if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  ||
@@ -5085,6 +5169,7 @@ GString TabEdit::createUniqueColConstraint(QTableWidgetItem* pItem)
 
 GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq <GString> * unqCols)
 {
+    //--TODO
     deb(__FUNCTION__, "start");
 
     if( unqCols->numberOfElements() == 0 ) return "";
@@ -5143,7 +5228,8 @@ int TabEdit::writeDataToFile(QTableWidgetItem* pItem, GString file, int * outSiz
         return 2;
     }
 
-    GString txt = mainWdgt->item(pItem->row(), 1)->text();
+    //GString txt = mainWdgt->item(pItem->row(), 1)->text();
+    GString txt = getItemText(mainWdgt->item(pItem->row(), 1));
     if( txt == _NEWMark || txt == _INSMark )
     {
         delete pDSQL;
@@ -5511,7 +5597,7 @@ void TabEdit::loadDoubleByteEditor(int type)
         delete edit;
         return;
     }
-    if( cmdLineLE->toPlainText().length() ) reload(cmdLineLE->toPlainText());
+    if( getTxtEditText(cmdLineLE).length() ) reload(getTxtEditText(cmdLineLE));
     else reload("SELECT * FROM "+currentTable());
     delete edit;
     deb(__FUNCTION__, "end");
@@ -5742,11 +5828,23 @@ int TabEdit::cellDataChanged(QTableWidgetItem * pItem)
     int orgRow = mainWdgt->item(pItem->row(), 0)->text().toInt();
     //If the cell holds binary stuff (e.g. LONG type columns), we need to compare
     //the item's current value with the equally converted original data
+
+    GString oldVal;
     GString newVal = mainWdgt->item(pItem->row(), pItem->column())->text();
 #if QT_VERSION >= 0x060000
-    GString oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1).toByteArr());
+    #ifdef UTF8_IN_GUI
+    if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) oldVal = QString::fromUtf8(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1).toByteArr());
+    else oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1).toByteArr());
+    #else
+    oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1).toByteArr());
+    #endif
 #else
-    GString oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1));
+    #ifdef UTF8_IN_GUI
+    if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES )oldVal = QString::fromUtf8(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1));
+    else oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1));
+    #else
+    oldVal = QString::fromLocal8Bit(m_pMainDSQL->rowElement(orgRow, pItem->column() - 1));
+    #endif
 #endif
     int row = pItem->row();
     int col = pItem->column();
@@ -5885,7 +5983,8 @@ GString TabEdit::createInsertCmd(QTableWidgetItem *pItem, GString separator)
 
         hostVars += m_pMainDSQL->hostVariable(i) +separator;
 
-        val = mainWdgt->item(row, i+1)->text();
+        //val = mainWdgt->item(row, i+1)->text();
+        val = getItemText(mainWdgt->item(row, i+1));
         if( m_pMainDSQL->isForBitCol(i) >= 3 && val != "NULL" ) val = Helper::formatForHex(m_pMainDSQL, val);
         m_pMainDSQL->convToSQL(val);
         values += val + separator;
@@ -5922,7 +6021,7 @@ GString TabEdit::createDataToPaste(QTableWidgetItem *pItem, GString separator)
             }
         }
         else if(isIdentityColumn(m_pMainDSQL->hostVariable(i)) ) val = (char*)_IDENTITY;
-        else val = mainWdgt->item(row, i+1)->text();
+        else val = getItemText(mainWdgt->item(row, i+1));
         if( m_pMainDSQL->isForBitCol(i) >= 3 && val != "NULL" ) val = Helper::formatForHex(m_pMainDSQL, val);
         m_pMainDSQL->convToSQL(val);
         values += val + separator;
@@ -5986,9 +6085,19 @@ GString TabEdit::pasteByGuessing(GString line)
         if(m_pMainDSQL->isDateTime(i-1) ) temp = formatAsDateTime(temp);
 
 #if QT_VERSION >= 0x060000
-        newItem = new QTableWidgetItem(temp.from8Bit());
+    #ifdef UTF8_IN_GUI
+        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) newItem = new QTableWidgetItem(temp.fromUtf8());
+        else newItem = new QTableWidgetItem(temp.from8Bit());
+    #else
+        else newItem = new QTableWidgetItem(temp.from8Bit());
+    #endif
 #else
+    #ifdef UTF8_IN_GUI
+        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES ) newItem = new QTableWidgetItem(QString::fromUtf8(temp));
+        else newItem = new QTableWidgetItem(QString::fromLocal8Bit(temp));
+    #else
         newItem = new QTableWidgetItem(QString::fromLocal8Bit(temp));
+    #endif
 #endif
 
         mainWdgt->setItem(rows, i, newItem);
@@ -6033,10 +6142,19 @@ void TabEdit::createPastedRow(GString line)
 
         if(m_pMainDSQL->isDateTime(i-1) ) temp = formatAsDateTime(temp);
 #if QT_VERSION >= 0x060000
+    #ifdef UTF8_IN_GUI
+        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES )newItem = new QTableWidgetItem(temp.fromUtf8());
+        else newItem = new QTableWidgetItem(temp.from8Bit());
+    #else
         newItem = new QTableWidgetItem(temp.from8Bit());
-        //newItem = new QTableWidgetItem(QString::fromLocal8Bit(temp.toByteArr()));
+    #endif
 #else
+    #ifdef UTF8_IN_GUI
+        if( m_pMainDSQL->getDBType() == ODBCDB::POSTGRES )newItem = new QTableWidgetItem(QString::fromUtf8(temp));
+        else newItem = new QTableWidgetItem(QString::fromLocal8Bit(temp));
+    #else
         newItem = new QTableWidgetItem(QString::fromLocal8Bit(temp));
+    #endif
 #endif
         //newItem = new QTableWidgetItem((char*)temp);
         mainWdgt->setItem(rows, i, newItem);

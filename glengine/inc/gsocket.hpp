@@ -67,7 +67,7 @@ public:
     int id();
     void setID(int id);
 
-    int connect ( GString host, int port );
+    int connect ( GString host, int port, int timeoutSec = 2, int timeOutUSec = 0 );
     int oldConnect ( GString host, int port );
 
     int send ( GString msg );
@@ -99,6 +99,8 @@ private:
     int m_Socket;
     int m_iDownloadSize;
     int m_iStopFlag;
+	int connectWin ( GString host, int port, int timeoutSec, int timeOutUSec );
+	int connectLin ( GString host, int port, int timeoutSec, int timeOutUSec );
 
 };
 

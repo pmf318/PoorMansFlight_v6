@@ -172,6 +172,7 @@ int GSocket::send ( GString msg )
 }
 int GSocket::sendRaw ( GString msg )
 {
+    deb("SendRaw, data: "+msg);
     GString x;
     m_iStopFlag = 0;
 #ifdef MAKE_VC
@@ -364,28 +365,74 @@ int GSocket::recvRawText ( GString * data )
    *data += GString(buf, byte_count);
    deb("data: "+(*data));
    return byte_count;
-*/
-
+	*/
+    int fullLen = 0;
     *data = "";
     memset ( buf, 0, bufSize );
 
     int lng = ::recv ( m_Socket, buf, bufSize, 0 );
-    deb("RECV(0) LNG: "+GString(lng));
+    deb("First buf: ->"+GString(buf, lng)+"<- LNG: "+GString(lng));
+#ifdef MAKE_VC
+    int err = WSAGetLastError();
+    deb("Err: "+GString(err));
+#endif
     if( lng <= 0 ) return 0;
     *data += GString(buf, lng);
-
+    fullLen = lng;
     while( lng )
     {
         memset ( buf, 0, bufSize );
         lng = ::recv ( m_Socket, buf, bufSize, 0 );
-        deb("RECV LNG: "+GString(lng));
         if( lng <= 0 ) break;
+        fullLen += lng;
+        deb("Buf: ->"+GString(buf, lng)+"<- LNG: "+GString(lng));
         *data += GString(buf, lng);
-        if( lng < bufSize ) break;
+//        if( lng < bufSize ) break;
     }
+    deb("RECV LNG FINAL: "+GString(fullLen));
+    return fullLen;
+}
 
-    return lng;
-}   
+//int GSocket::recvRawText ( GString * data )
+//{
+//    int sz = 100;
+//    int full = 0;
+
+//    char buf [ sz ];
+//    m_iStopFlag = 0;
+//    deb("RecRaw start");
+///*
+//   struct sockaddr addr;
+//   socklen_t fromlen;
+//   fromlen = sizeof addr;
+//   int byte_count = recvfrom(m_Socket, buf, bufSize, 0, &addr, &fromlen);
+//   *data += GString(buf, byte_count);
+//   deb("data: "+(*data));
+//   return byte_count;
+//*/
+
+//    *data = "";
+//    memset ( buf, 0, sz );
+
+//    int lng = ::recv ( m_Socket, buf, sizeof(buf), 0 );
+
+//    full += lng;
+//    deb("RECV init LNG: "+GString(lng));
+//    if( lng <= 0 ) return 0;
+//    *data += GString(buf, lng);
+
+//    while( lng > 0  )
+//    {
+//        memset ( buf, 0, sz );
+//        lng = ::recv ( m_Socket, buf, sizeof(buf), 0 );
+//        full += lng;
+//        if( lng <= 0 ) break;
+//        *data += GString(buf, lng);
+//    }
+//    deb("full:  "+GString(full));
+//    deb(*data);
+//    return lng;
+//}
 
 
 int GSocket::recv ( GString * data )
@@ -413,6 +460,7 @@ int GSocket::recv ( GString * data )
         lng = ::recv ( m_Socket, tempBuf, payloadSize, 0 );
         if( lng < 0 || cnt > payloadSize ) break;
         memcpy(dataBuf+cnt, tempBuf, lng);
+        deb("in while, Rec lng: "+GString(lng));
         cnt += lng;
     }
     dataBuf[payloadSize] = '\0';
@@ -422,10 +470,20 @@ int GSocket::recv ( GString * data )
     return lng;
 }
 
-int GSocket::connect ( GString host, int port )
+int GSocket::connect ( GString host, int port, int timeoutSec, int timeOutUSec )
 {
-	deb("Connect start");
-   	#ifdef MAKE_VC
+	#ifdef MAKE_VC
+	return connectWin ( host, port, timeoutSec, timeOutUSec );	
+	#else
+    return connectLin ( host, port, timeoutSec, timeOutUSec );
+	#endif
+}
+
+int GSocket::connectWin ( GString host, int port, int timeoutSec, int timeOutUSec )
+{
+	int rc = 0;
+	#ifdef MAKE_VC //Windows
+	deb("Connect (WIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
 	WSADATA wsaData;
 	int iResult = WSAStartup(MAKEWORD(2, 2), &wsaData);
 	if ( iResult != NO_ERROR ) 
@@ -433,8 +491,76 @@ int GSocket::connect ( GString host, int port )
 		deb("WSAStartup Err: "+GString(iResult));
 		return 1;
 	}
-	#endif
+    DWORD winTime = timeoutSec*1000+timeOutUSec;
+    u_long block = 1;
+    setsockopt(m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char*)&winTime, sizeof(DWORD));
+	setsockopt(m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char*)&winTime, sizeof(DWORD));
+    ioctlsocket(m_Socket, FIONBIO, &block);	
 	
+	
+    TIMEVAL Timeout;
+    Timeout.tv_sec = timeoutSec;
+    Timeout.tv_usec = timeOutUSec;
+    struct sockaddr_in address;  /* the libc network address data structure */   
+
+    m_Socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+
+    address.sin_addr.s_addr = inet_addr(host); /* assign the address */
+    address.sin_port = htons(port);            /* translate int2port num */	
+    address.sin_family = AF_INET;
+
+    //set the socket in non-blocking
+    unsigned long iMode = 1;
+    iResult = ioctlsocket(m_Socket, FIONBIO, &iMode);
+    if (iResult != NO_ERROR)
+    {	
+        deb("setNonBlock: ioctlsocket failed with error: "+GString(iResult));
+    }
+	deb("first connect");
+    if(::connect(m_Socket,(struct sockaddr *)&address,sizeof(address))==false)
+    {	
+		deb("first connect failed");
+        return 1;
+    }	
+
+    // restart the socket mode
+    iMode = 0;
+    iResult = ioctlsocket(m_Socket, FIONBIO, &iMode);
+    setsockopt(m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char*)&winTime, sizeof(DWORD));
+	setsockopt(m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char*)&winTime, sizeof(DWORD));
+	
+	deb("restart sock...");
+    if (iResult != NO_ERROR)
+    {	
+        deb("second connect failed");
+    }
+//    if (setsockopt (m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char *)&Timeout, sizeof(Timeout)) < 0) return 2;
+//    if (setsockopt (m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&Timeout,  sizeof(Timeout)) < 0) return 3;
+
+    fd_set Write, Err;
+    FD_ZERO(&Write);
+    FD_ZERO(&Err);
+    FD_SET(m_Socket, &Write);
+    FD_SET(m_Socket, &Err);
+
+    // check if the socket is ready
+    select(0,NULL,&Write,&Err,&Timeout);			
+    if(FD_ISSET(m_Socket, &Write)) 
+    {	
+		deb("socket is connected");
+        return 0;
+    }	
+	else closesocket(m_Socket);
+	deb("connection failed");
+	#endif //Windows
+	return 1;
+}
+
+int GSocket::connectLin ( GString host, int port, int timeoutSec, int timeOutUSec )
+{
+	#ifndef MAKE_VC	//Linux
+	deb("Connect start");
+    deb("Connect (LIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
 	struct addrinfo aiHints, *rp;
 	struct addrinfo *aiList = NULL;
     int retVal, rc;
@@ -461,12 +587,16 @@ int GSocket::connect ( GString host, int port )
 		deb("looping aiList, m_Socket: "+GString(m_Socket));
         if (m_Socket == -1) continue;
 		deb("looping aiList, connecting socket...");
-#ifdef MAKE_VC
-        //rc = ::connect(m_Socket, (SOCKADDR *) & rp->ai_addr, rp->ai_addrlen);
-		rc = ::connect(m_Socket, rp->ai_addr, rp->ai_addrlen);
-#else
+        struct timeval timeout;
+        timeout.tv_sec = timeoutSec;
+        timeout.tv_usec = timeOutUSec;
+
+		deb("connect, setting timeOut for WIN");
+
+        if (setsockopt (m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char *)&timeout, sizeof(timeout)) < 0) return 2;
+        if (setsockopt (m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,  sizeof(timeout)) < 0) return 3;
+
         rc = ::connect(m_Socket, rp->ai_addr, rp->ai_addrlen);
-#endif
 		deb("looping aiList, connecting socket, rc: "+GString(rc));		
         if ( rc != -1 )
         {
@@ -475,25 +605,23 @@ int GSocket::connect ( GString host, int port )
             //::bind(m_Socket, rp->ai_addr, rp->ai_addrlen);
             //perror("socket error(3)");
             int optval = 1;
-			deb("looping aiList, setting sockopt");
             setsockopt ( m_Socket, SOL_SOCKET, SO_REUSEADDR, ( const char* ) &optval, sizeof ( optval ) );
             setsockopt ( m_Socket, IPPROTO_TCP, TCP_NODELAY, ( const char* ) &optval, sizeof(optval));
+        //ioctlsocket(m_Socket, FIONBIO, &m);
+            if (setsockopt (m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char *)&timeout, sizeof(timeout)) < 0) return 2;
+            if (setsockopt (m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,  sizeof(timeout)) < 0) return 3;
             deb("got connection");
             break;
 		
 		}
         else
         {
-#ifdef MAKE_VC
-            //_close(m_Socket);
-			closesocket(m_Socket);
-#else
             close(m_Socket);
-#endif
         }
 	}
 	freeaddrinfo(aiList);
 	if ( !rp ) return 2;
+	#endif //Linux
 	return 0;
 /*******	
     struct addrinfo hints;
@@ -685,9 +813,9 @@ GString GSocket::ipFromHostName(GString hostname)
 
 void GSocket::deb(GString msg)
 {
-    //printf("GSocket: %s\n", (char*) msg);
+    printf("%s: GSocket: %s\n", (char*) GStuff::GetTime(), (char*) msg);
 	#ifdef MAKE_VC
-    //_flushall();
+    _flushall();
 	#endif
     //GDebug::debMsg("GSocket", 1, msg);
 }

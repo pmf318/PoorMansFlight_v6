@@ -73,7 +73,8 @@ public:
     int setConnectionColor(GString type, GString db, GString host, GString port, GString uid, GString color);
     int guiHasChanges();
     int replace(CON_SET *pOldCS, CON_SET *pNewCS);
-    CON_SET* findConnSet(GString type, GString db, GString host, GString port, GString uid);    
+    CON_SET* findConnSet(GString type, GString db, GString host, GString port, GString uid);
+    GSeq <CON_SET*> filteredSet(GString type, GString db = "", GString host = "", GString port = "", GString uid = "");
     int hasUnsavedChanges();
 
 public slots:

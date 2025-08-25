@@ -25,7 +25,7 @@
 #define LGNBOX_RUN_STARTUP "<Run Catalog Cmds>"
 #define STARTUP_FILE_NAME "pmf_startup.xml"
 //#define LGNBOX_FIND_DATABASES "<Find DBs> (click OK)"
-#define LGNBOX_ALL_DATABASES "<All>"
+//#define LGNBOX_ALL_DATABASES "<All>"
 
 
 class LoginBox : public QDialog

@@ -56,6 +56,7 @@ TxtEdit::TxtEdit(GDebug *pGDeb, QWidget *parent, int singleLine ) : QTextEdit(pa
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setFixedHeight(sizeHint().height());
     m_iCurrentWordPos = -1;
+
 }
 
 TxtEdit::~TxtEdit()
@@ -81,6 +82,7 @@ void TxtEdit::setSqlHighlighter(SqlHighlighter * pSqlHighlighter)
 {
     m_pSqlHighlighter = pSqlHighlighter;
 }
+
 void TxtEdit::setCompleter(QCompleter *completer)
 {
     if (m_pCompleter) QObject::disconnect(m_pCompleter, 0, this, 0);
@@ -91,6 +93,7 @@ void TxtEdit::setCompleter(QCompleter *completer)
 
     m_pCompleter->setCaseSensitivity(Qt::CaseInsensitive);
     QObject::connect(m_pCompleter, SIGNAL(activated(QString)),this, SLOT(insertCompletion(QString)));
+    //setUpper();
 
 }
 
@@ -220,6 +223,12 @@ void TxtEdit::keyPressEvent(QKeyEvent *e)
         e->ignore();
         return;
     }
+//    if( (e->modifiers() & Qt::ControlModifier) && e->key() == Qt::Key_U )
+//    {
+//        setUpper();
+//        e->ignore();
+//        return;
+//    }
 
     if (m_pCompleter && m_pCompleter->popup()->isVisible())
     {
@@ -303,6 +312,30 @@ void TxtEdit::keyPressEvent(QKeyEvent *e)
     cr.setWidth(m_pCompleter->popup()->sizeHintForColumn(0) + m_pCompleter->popup()->verticalScrollBar()->sizeHint().width());
     m_pCompleter->complete(cr); // pop it up!
     QTextEdit::keyPressEvent(e);
+
+}
+
+void TxtEdit::setUpper()
+{
+    printf("In setUpper\n");
+    GString txt = this->document()->toPlainText();
+    GSeq<GString> words = txt.split(' ');
+
+    for( int k = 0; k< m_pCompleter->model()->rowCount(); ++k )
+    {
+        QModelIndex idx = (m_pCompleter->model()->index(k, 0));
+        GString s = GString(m_pCompleter->model()->data(idx).toString());
+
+        for(int i = 1; i <= words.numberOfElements(); ++i )
+        {
+            printf("Compare completer: %s <-> wordListElmt: %s\n", (char*) s.upperCase().strip().strip("\""), (char*)words.elementAtPosition(i).strip().strip("\""));
+            if( words.elementAtPosition(i).strip().strip("\"").upperCase() == s.strip().upperCase().strip("\"") )
+            {
+                printf("Found %s\n", (char*) s);
+                highlightWord(s, 0,0 );
+            }
+        }
+    }
 
 }
 

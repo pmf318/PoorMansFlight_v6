@@ -255,15 +255,22 @@ void Querydb::searchInTable(GString table, QProgressDialog * apd)
 	}
 	else
 	{
-        GString val, constraint;
+        GString val, orgVal, constraint;
         sel = m_pDSQL->initAll("SELECT * FROM "+table, 1);
 
         GSeq<COL_SPEC*> colDescSeq;
         DSQLPlugin * qDSQL = new DSQLPlugin(*m_pDSQL);
+		
+		orgVal = findLE->text();
+#ifdef UTF8_IN_GUI
+        if( qDSQL->getDBType() == ODBCDB::POSTGRES ) val = GString(findLE->text(), GString::UTF8);
+        else val = findLE->text();
+#else
+        val = findLE->text();
+#endif
         qDSQL->getColSpecs(table, &colDescSeq);
         delete qDSQL;
 
-        val  = findLE->text();
         DSQLPlugin *tmpDSQL = new DSQLPlugin(*m_pDSQL);
         for( i=1; i<=m_pDSQL->numberOfColumns(); ++i )
 		{
@@ -275,7 +282,7 @@ void Querydb::searchInTable(GString table, QProgressDialog * apd)
             printf("CMD: %s\n",(char*)cmd);
             if( tmpDSQL->rowElement(1, 1).strip("'").asInt() > 0 )
             {
-                result = table+": Found '"+val+"' "+tmpDSQL->rowElement(1, 1)+" time(s) in column "+m_pDSQL->hostVariable(i);
+                result = table+": Found '"+orgVal+"' "+tmpDSQL->rowElement(1, 1)+" time(s) in column "+m_pDSQL->hostVariable(i);
                 resultLB->addItem(result);                
                 m_cmdSeq.add("SELECT * FROM "+table+" WHERE "+constraint);
             }

@@ -23,6 +23,7 @@
 
 #include <stdio.h>
 
+
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -413,8 +414,7 @@ void ImportBox::callImport(GString fullPath)
     {
         if( QMessageBox::question(this, "PMF Import", "WARNING:\nExisting data will be lost. Continue?", QMessageBox::Yes, QMessageBox::No) != QMessageBox::Yes ) return;
     }
-    GFile aFile(fullPath, GF_READONLY);
-    if( !aFile.initOK() )
+    if( !Helper::fileExists(fullPath))
     {
         msg("Invalid path / filename.");
         return;
@@ -954,7 +954,12 @@ GString ImportBox::createPgsqlCsvInsertCmd(PmfTable * pmfTable, GString line, GS
             loadFileIntoBuf(elmts.elementAtPosition(i), &data);
             cmd += data + GString(",");
         }
-        else cmd += elmts.elementAtPosition(i) + GString(",");
+        else
+        {
+            GString tmp = elmts.elementAtPosition(i).fromUtf8();
+            GStuff::convToSQL(tmp);
+            cmd += tmp + GString(",");
+        }
     }
     cmd = cmd.stripTrailing(",") + ")";
     return cmd;

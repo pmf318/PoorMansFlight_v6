@@ -132,7 +132,7 @@ bool Helper::removeDir(const QString & dirName)
     return result;
 }
 
-void Helper::showHintMessage(QWidget * parent, int id)
+void Helper::showHintMessage(QWidget * parent, int id, GString txt)
 {
 
     QSettings hintSettings(_CFG_DIR, "pmf6");
@@ -155,6 +155,11 @@ void Helper::showHintMessage(QWidget * parent, int id)
     {
         msg = "Closing PMF via ESC key has been disabled\n(to prevent PMF from preventing Windows-shutdown)\n\nTo enable ESC, click 'Settings'.";
     }
+    else if(id == 1004 )
+    {
+        msg = txt;
+    }
+
     else return;
 
     QMessageBox *mb = new QMessageBox(parent);
@@ -169,6 +174,8 @@ void Helper::showHintMessage(QWidget * parent, int id)
     if(notAgainCB.checkState() == Qt::Checked) hintSettings.setValue((char*)("Hint_"+GString(id)), 1);
     else hintSettings.setValue((char*)("Hint_"+GString(id)), 0);	
 }
+
+
 int Helper::askFileOverwrite(QWidget *parent, GString fileName, GString question)
 {
 #ifdef MAKE_VC
@@ -198,7 +205,7 @@ int Helper::fileIsUtf8(GString filename)
     //1. via BOM
     FILE *file;
 
-    printf("Start, in: %s\n", (char*) filename);
+    //printf("Start, in: %s\n", (char*) filename);
 
     file=fopen(filename,"rb");
     if (!file) return 0 ;
@@ -219,7 +226,7 @@ int Helper::fileIsUtf8(GString filename)
         if(line.isProbablyUtf8()) ret = 1;
     }
     f.close();
-    printf("end, in: %s, res: %i\n", (char*) filename, ret);
+    //printf("end, in: %s, res: %i\n", (char*) filename, ret);
     return ret;
 }
 
@@ -473,6 +480,30 @@ GString Helper::getLastSelectedPath(GString className)
     return "";
 }
 
+GString Helper::getCurrentServerEncoding(DSQLPlugin *pDSQL)
+{
+    if( pDSQL->getDBType() != ODBCDB::POSTGRES) return "[NotImplemented]";
+    GString cmd = "SELECT current_setting('server_encoding')";
+    return getCurrentEncoding(pDSQL, cmd);
+}
+
+GString Helper::getCurrentClientEncoding(DSQLPlugin *pDSQL)
+{
+    if( pDSQL->getDBType() != ODBCDB::POSTGRES) return "[NotImplemented]";
+    GString cmd = "SELECT current_setting('client_encoding')";
+    return getCurrentEncoding(pDSQL, cmd);
+}
+
+GString Helper::getCurrentEncoding(DSQLPlugin *pDSQL, GString cmd)
+{
+    if( pDSQL->getDBType() != ODBCDB::POSTGRES) return "[NotImplemented]";
+    pDSQL->setCLOBReader(1);
+    GString err = pDSQL->initAll(cmd);
+    pDSQL->setCLOBReader(0);
+    if( err.length()) return "<No Info>";
+    return pDSQL->rowElement(1, 1 ).strip('\'');
+}
+
 GString Helper::createSearchConstraint(DSQLPlugin * pDSQL, GSeq<COL_SPEC*> *colDescSeq, GString val, int col, int exactMatch)
 {
     if( !val.strip().length() ) return "";
@@ -589,7 +620,14 @@ GString Helper::formatItemText(DSQLPlugin * pDSQL, QTableWidgetItem * pItem)
 {
     int colNr = pItem->column()-1;
     if( !pItem ) return "<NULL Item>";
-    GString text = pItem->text();
+    GString text;
+#ifdef UTF8_IN_GUI
+    if( pDSQL->getDBType() == ODBCDB::POSTGRES ) text = GString(pItem->text(), GString::UTF8);
+    else text = pItem->text();
+#else
+    GString tmp = GString(pItem->text(), GString::UTF8);
+    text = pItem->text();
+#endif
     if( !text.length() ) return "NULL";
 
     if( text == "?" )
@@ -599,7 +637,7 @@ GString Helper::formatItemText(DSQLPlugin * pDSQL, QTableWidgetItem * pItem)
     }
     if( text.subString(1, 6) == "@DSQL@" ) return text;
     if( Helper::isSystemString(text)) return text;
-    if( pDSQL->isForBitCol(colNr) ||  pDSQL->isNumType(colNr) || GString(text).upperCase() == "NULL") return text;
+    if( pDSQL->isForBitCol(colNr) >= 3 ||  pDSQL->isNumType(colNr) || GString(text).upperCase() == "NULL") return text;
     if( pDSQL->isDateTime(colNr) )
     {
         if( GString(text).upperCase().occurrencesOf("CURRENT") ) return text;
@@ -755,14 +793,14 @@ int Helper::connSetFromString(GString txt, CON_SET * pCS)
 int Helper::runCommandInProcess(GString cmd, GString &res, GString &err)
 {
 	cmd = cmd.strip();
-	printf("cmd: %s\n", (char*) cmd);
+    //printf("cmd: %s\n", (char*) cmd);
     QProcess process;	
 
     process.start(cmd);
     bool finishedOK = process.waitForFinished(-1); // will wait forever until finished
 
-	if( finishedOK ) printf("runStuffInProcess, finished OK\n");
-	else printf("runStuffInProcess, finished not OK\n");
+    //if( finishedOK ) printf("runStuffInProcess, finished OK\n");
+    //else printf("runStuffInProcess, finished not OK\n");
 	process.setProcessChannelMode(QProcess::MergedChannels);
     QString st_out = process.readAllStandardOutput();
     QString st_err = process.readAllStandardError();
@@ -784,7 +822,7 @@ int Helper::runStuffInProcess(GString cmd, GString &res, GString &err)
 		return 1;
 	}
 	cmd = argList.elementAtPosition(1);
-	printf("cmd: %s\n", (char*) cmd);
+    //printf("cmd: %s\n", (char*) cmd);
 	for( int i = 2; i <= argList.numberOfElements(); ++i )
 	{
 		qList.append(argList.elementAtPosition(i));
@@ -793,8 +831,8 @@ int Helper::runStuffInProcess(GString cmd, GString &res, GString &err)
     process.start(cmd, qList);
     bool finishedOK = process.waitForFinished(-1); // will wait forever until finished
 
-	if( finishedOK ) printf("runStuffInProcess, finished OK\n");
-	else printf("runStuffInProcess, finished not OK\n");
+//	if( finishedOK ) printf("runStuffInProcess, finished OK\n");
+//	else printf("runStuffInProcess, finished not OK\n");
 	process.setProcessChannelMode(QProcess::MergedChannels);
     QString st_out = process.readAllStandardOutput();
     QString st_err = process.readAllStandardError();
@@ -806,15 +844,18 @@ int Helper::runStuffInProcess(GString cmd, GString &res, GString &err)
 
 bool Helper::isSystemDarkPalette()
 {    
+    const QPalette defaultPalette;
+    bool isDark = defaultPalette.color(QPalette::WindowText).lightness() > defaultPalette.color(QPalette::Window).lightness();
+
 //0x060500 is equivalent to v6.5.00
 #if QT_VERSION < 0x060500
-	printf("Helper::isSystemDarkPalette: Qt version too low, returning false\n");
-    return false;
+    //printf("Helper::isSystemDarkPalette: Qt version too low, returning false\n");
+    return isDark;
 #endif
 
 	QSettings regSet("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",QSettings::NativeFormat);
 	GString val = regSet.value("AppsUseLightTheme").toString();
-	printf("Helper::isSystemDarkPalette: Mode from registry: %s\n", (char*) val);
+    //printf("Helper::isSystemDarkPalette: Mode from registry: %s\n", (char*) val);
 	
 #if QT_VERSION < 0x060800
 	//User wants lightMode:
@@ -825,31 +866,29 @@ bool Helper::isSystemDarkPalette()
 	
 #if QT_VERSION > 0x060500
     QStyleHints *styleHints = QGuiApplication::styleHints();
-    printf("Helper::isSystemDarkPalette: Checking styleHints...\n");
+    //printf("Helper::isSystemDarkPalette: Checking styleHints...\n");
 	if( styleHints->colorScheme() == Qt::ColorScheme::Light ) 
 	{
-		printf("Helper::isSystemDarkPalette: is light\n");
+        //printf("Helper::isSystemDarkPalette: is light\n");
 		return false;		
 	}
 	else if( styleHints->colorScheme() == Qt::ColorScheme::Dark )
 	{
-		printf("Helper::isSystemDarkPalette: is dark\n");
+        //printf("Helper::isSystemDarkPalette: is dark\n");
 		return true;
 	}	
-	else if( styleHints->colorScheme() == Qt::ColorScheme::Unknown ) printf("Helper::isSystemDarkPalette: is Unknown\n");
-	else printf("Helper::isSystemDarkPalette: is not set\n");
-	printf("Helper::isSystemDarkPalette: Checking styleHints...done.\n");
+    //else if( styleHints->colorScheme() == Qt::ColorScheme::Unknown ) printf("Helper::isSystemDarkPalette: is Unknown\n");
+    //else printf("Helper::isSystemDarkPalette: is not set\n");
+    //printf("Helper::isSystemDarkPalette: Checking styleHints...done.\n");
 #endif
 	
 	
-	const QPalette defaultPalette;
-	int ltText = defaultPalette.color(QPalette::WindowText).lightness();
-	int ltWin  = defaultPalette.color(QPalette::Window).lightness();
-	printf("Helper::isSystemDarkPalette: lightness text: %i, lightness Window: %i\n", ltText, ltWin);
-    
-    bool isDark = defaultPalette.color(QPalette::WindowText).lightness() > defaultPalette.color(QPalette::Window).lightness();
-    if( isDark ) printf("Helper::isSystemDarkPalette: Appears to be darkMode\n");
-    else printf("Helper::isSystemDarkPalette: Appears to be lightMode\n");
+    //int ltText = defaultPalette.color(QPalette::WindowText).lightness();
+    //int ltWin  = defaultPalette.color(QPalette::Window).lightness();
+
+    //printf("Helper::isSystemDarkPalette: lightness text: %i, lightness Window: %i\n", ltText, ltWin);    
+    //if( isDark ) printf("Helper::isSystemDarkPalette: Appears to be darkMode\n");
+    //else printf("Helper::isSystemDarkPalette: Appears to be lightMode\n");
     return isDark;
 }
 
@@ -858,23 +897,23 @@ GString Helper::getSensibleStyle()
 	
     QSettings settings(_CFG_DIR, "pmf6");
     GString prevStyle = settings.value("style", "").toString();
-	printf("Helper::getSensibleStyle(): prevStyle from settings: %s\n", (char*) prevStyle);
-	if( Helper::isSystemDarkPalette() ) printf("Helper::getSensibleStyle(): OS is in DarkMode\n");
-    else printf("Helper::getSensibleStyle(): OS is in LightMode\n");
+    //printf("Helper::getSensibleStyle(): prevStyle from settings: %s\n", (char*) prevStyle);
+    //if( Helper::isSystemDarkPalette() ) printf("Helper::getSensibleStyle(): OS is in DarkMode\n");
+    //else printf("Helper::getSensibleStyle(): OS is in LightMode\n");
 
 
 	
     //We do not use darkMode in Qt versions below 6.5.0
-    #if QT_VERSION < 0x060500
+    #if QT_VERSION < 0x060500        
         if( prevStyle.occurrencesOf(_DARK_THEME) ) return "Fusion";
     #endif
 	//In Qt 6.8.0 there is no way to enforce lightMode if OS is in darkMode
     #if QT_VERSION >= 0x060800		
-		printf("Helper::getSensibleStyle, we are on 6.8.0++\n");
+        //printf("Helper::getSensibleStyle, we are on 6.8.0++\n");
 		if( Helper::isSystemDarkPalette() ) 
 		{
 			printf("Helper::getSensibleStyle, we are on 6.8.0++ and OS is darkMode. Returning dark style.\n");
-			if( prevStyle.occurrencesOf(_DARK_THEME) ) return prevStyle;
+            if( prevStyle.occurrencesOf(_DARK_THEME) ) return prevStyle;
 			else return "Fusion" + _DARK_THEME;
 		}
 	#endif 
@@ -883,10 +922,10 @@ GString Helper::getSensibleStyle()
     //first install
     if( !prevStyle.length() )
     {
-		printf("Helper::getSensibleStyle, no prevStyle\n");
+        //printf("Helper::getSensibleStyle, no prevStyle\n");
         if( Helper::isSystemDarkPalette() ) 
 		{
-			printf("Helper::getSensibleStyle(), no prev. style, and DarkMode, returning Fusion dark\n");
+            //printf("Helper::getSensibleStyle(), no prev. style, and DarkMode, returning Fusion dark\n");
 			return "Fusion" + _DARK_THEME;
 		}
         else
@@ -895,7 +934,7 @@ GString Helper::getSensibleStyle()
 			printf("Helper::getSensibleStyle, disabling darkMode\n");
             qputenv("QT_QPA_PLATFORM", "windows:darkmode=0");
 #endif
-			printf("Helper::getSensibleStyle(), no prev. style, and LightMode, returning Fusion\n");
+            //printf("Helper::getSensibleStyle(), no prev. style, and LightMode, returning Fusion\n");
             return "Fusion";
         }
     }
@@ -906,12 +945,12 @@ GString Helper::getSensibleStyle()
     {
         
 #ifdef MAKE_VC
-		printf("Helper::getSensibleStyle(), prev. style is LightMode, disabling darkmode\n");
+        //printf("Helper::getSensibleStyle(), prev. style is LightMode, disabling darkmode\n");
         qputenv("QT_QPA_PLATFORM", "windows:darkmode=0");
 		//QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
 		//qApp->setPalette(qApp->style()->standardPalette());
 #endif
-		printf("Helper::getSensibleStyle(), prev. style is LightMode, returning prevStyle\n");
+        //printf("Helper::getSensibleStyle(), prev. style is LightMode, returning prevStyle\n");
         return prevStyle;
     }
     else if( prevStyle.occurrencesOf(_DARK_THEME) )
@@ -923,11 +962,11 @@ GString Helper::getSensibleStyle()
 			//QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
 			//qApp->setPalette(qApp->style()->standardPalette());
 #endif	
-			printf("Helper::getSensibleStyle(), prev. style is DarkMode, but OS is LightMode, forcing lightMode and returning Fusion\n");
+            //printf("Helper::getSensibleStyle(), prev. style is DarkMode, but OS is LightMode, forcing lightMode and returning Fusion\n");
 			return "Fusion";
 		}
     }
-	printf("Helper::getSensibleStyle(), final, returning %s\n", (char*) prevStyle);
+    //printf("Helper::getSensibleStyle(), final, returning %s\n", (char*) prevStyle);
     return prevStyle;
 }
 

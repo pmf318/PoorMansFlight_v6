@@ -221,7 +221,7 @@ int ConnSet::saveAsXml2()
         pNode->addAttribute("reconnTimeout", pCS->ReconnTimeout);
         pNode->addAttribute("version", GString(pCS->CSVer));
     }
-    printf(" XML: %s\n", (char*) conXml.toString());
+    //printf(" XML: %s\n", (char*) conXml.toString());
     Helper::createFileIfNotExist(cfgFileNameXml());
     GFile f( cfgFileNameXml(), GF_OVERWRITE );
     if( f.initOK() )    {
@@ -835,6 +835,24 @@ int ConnSet::getReconnectTimeout(GString type, GString db, GString host, GString
     return 0;
 }
 
+GSeq <CON_SET*> ConnSet::filteredSet(GString type, GString db, GString host, GString port, GString uid)
+{
+    GSeq <CON_SET*> aSeq;
+    CON_SET * pCS;
+
+    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    {
+        pCS = m_seqFileCons.elementAtPosition(i);
+        if( type != pCS->Type) continue;
+        if( db.length() && db != pCS->DB) continue;
+        if( host.length() && host != pCS->Host && host != _LGNBOX_ALL_DATABASES ) continue;
+        if( port.length() && port != pCS->Port ) continue;
+        if( uid.length() && uid != pCS->UID ) continue;
+        aSeq.add(pCS);
+    }
+    return aSeq;
+}
+
 CON_SET* ConnSet::findConnSet(GString type, GString db, GString host, GString port, GString uid)
 {
     CON_SET * pCS;
@@ -852,6 +870,11 @@ CON_SET* ConnSet::findConnSet(GString type, GString db, GString host, GString po
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( pCS->Type == type && pCS->DB == db && pCS->UID == uid ) return pCS;
+    }
+    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    {
+        pCS = m_seqFileCons.elementAtPosition(i);
+        if( pCS->Type == type && pCS->DB == db  ) return pCS;
     }
 
     return NULL;

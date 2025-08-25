@@ -45,6 +45,7 @@ class ExportBox : public QDialog
         void mb(GString message);
 		void callExport();
         void startExport();
+        void setGDebug(GDebug * pGDeb){ m_pGDeb = pGDeb; }
 		
 	private slots:
 		void OKClicked();
@@ -58,6 +59,7 @@ class ExportBox : public QDialog
         void askLobExport();
         int getNumberOfLobFiles(DSQLPlugin * pDSQL, GString selectStmt);
         GString createExportSelectForPgsql(GString selCmd);
+        void deb(GString fnName, GString txt);
 		QFont f;
 		QLineEdit *fileNameLE;
         QRadioButton* ixfRB, *delRB, *wsfRB, *txtRB, *selRB, *allRB, *ddlRB, *csvRB;
@@ -75,6 +77,7 @@ class ExportBox : public QDialog
         GString m_gstrExpErr;
         ExpImpOptions * m_pExpImpOptions;
         QGridLayout * m_pMainGrid;
+        GDebug * m_pGDeb;
         /*
         int m_iFullSelectLobCount;
         int m_iFullSelectLobFiles;

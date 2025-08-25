@@ -772,7 +772,7 @@ void ShowXML::displayData(GString data)
             xmlFile.open(QFile::ReadOnly | QFile::Text);
             QTextStream ReadFile(&xmlFile);
             //ReadFile.setEncoding(QStringConverter::Latin1);
-            printf("XML: Setting to latin\n");
+            //printf("XML: Setting to latin\n");
             xmlTE->insertPlainText(ReadFile.readAll());
             xmlFile.close();
         }

@@ -264,7 +264,7 @@ private:
 	QAction * fillAct;
 	QMenu *fileMenu;
 	void addLowerPart(QGridLayout * grid);
-	void msg(QString txt);
+    void msg(GString txt);
 	int createNewRow(int rowPos);
     int createEmptyRow();
     int checkEmptyRow(int rowPos );
@@ -522,6 +522,13 @@ public slots:
 	int handleDeleteError(int sqlcode, GString errTxt, int * ignoreErr);
     void setItemTextStealthy(QTableWidgetItem *pItem, GString text );
     void setBackGrdColor(QTableWidgetItem * pItem, QColor color);
+	GString getLineEditText(QLineEdit* pLE, int toUpper = 0);
+	void setLineEditText(QLineEdit* pLE, GString txt);
+	GString getTxtEditText(TxtEdit* pTE);
+	void setTxtEditText(TxtEdit* pTE, GString txt);
+	GString getItemText(QTableWidgetItem* pItem);
+	void setItemText(QTableWidgetItem* pItem, GString txt);
+	
 
     //void dropEvent( QDropEvent *event );
     //void dragEnterEvent(QDragEnterEvent *event);

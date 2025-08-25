@@ -66,7 +66,7 @@ static GString _REFRESHONFOCUS = "refreshOnFocus";
 static GString _USEESCTOCLOSE = "useEscToClose";
 static GString _CHECKSENABLED = "checksEnabled";
 static GString _LAST_SQL_TABLE  = " [TABLE: ";
-
+static GString _LGNBOX_ALL_DATABASES = "<All>";
 
 static GString _LOCAL_CFG_FLAG  = "local.cfg";
 

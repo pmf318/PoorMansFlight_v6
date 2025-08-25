@@ -27,7 +27,7 @@ public:
     static GString filePath(GString path, GString file);
     static GString createIndexSortString(GString in);
     static bool removeDir(const QString & dirName);
-    static void showHintMessage(QWidget * parent, int id);
+    static void showHintMessage(QWidget * parent, int id, GString txt = "");
     static int askFileOverwrite(QWidget *parent, GString fileName, GString question = "");
     static int fileIsUtf8(GString filename);
     static int convertBase64toPNG(GString fileName, GString * newExt);
@@ -61,6 +61,9 @@ public:
 	static int runCommandInProcess(GString cmd, GString &res, GString &err);
 	static bool isSystemDarkPalette();
     static GString getSensibleStyle();
+    static GString getCurrentEncoding(DSQLPlugin *pDSQL, GString cmd);
+    static GString getCurrentClientEncoding(DSQLPlugin *pDSQL);
+    static GString getCurrentServerEncoding(DSQLPlugin *pDSQL);
     //static int convertFileToCodePage(GString inFile, GString outFile, GString codec);
 
 };

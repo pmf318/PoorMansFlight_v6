@@ -299,6 +299,7 @@ void EditDoubleByte::updateDB()
 //    }
     else
     {
+		
         GString data = this->data();
         GString cmd = "UPDATE "+m_Master->currentTable()+" SET "+m_strColName+"="+data+" " +constraint;
         err = m_pIDSQL->initAll(cmd);
@@ -368,7 +369,10 @@ void EditDoubleByte::setInfo(GString text)
 }
 GString EditDoubleByte::data()
 {
-    GString data = dataTE->document()->toPlainText();
+	GString data = dataTE->document()->toPlainText();
+#ifdef UTF8_IN_GUI
+	if( m_pIDSQL->getDBType() == ODBCDB::POSTGRES ) data = GString(dataTE->document()->toPlainText(), GString::UTF8);
+#endif
     if( m_iType == CT_GRAPHIC) data = data.stripTrailing("0");
  //   if( data % 2 ) data += "0";
     return data;

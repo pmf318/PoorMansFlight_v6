@@ -66,6 +66,7 @@ private:
     GDebug *m_pGdeb;
     QWidget * m_pParent;
     void toggleComment();
+    void setUpper();
     int setComment(QString &s);
     int m_iCurrentWordPos;
 };

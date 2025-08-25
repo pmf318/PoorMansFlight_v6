@@ -116,6 +116,7 @@ private:
     GSeq <short>   sqlLongTypeSeq;
     GSeq <short>   simpleColTypeSeq; //Simple type specifiers: LOB, XML, CHAR,...
     GSeq <long>    sqlLenSeq;
+    GSeq <GString> columnFunctionSeq;
 
     GSeq <CON_SET*> m_seqConSet;
     GSeq<GString> headerSeq;
@@ -146,6 +147,8 @@ private:
     int tryFastCursor(GString sqlCmd);
     void convertToBin(GString inFile, GString outFile);
     GString sqlErrInternal();
+    GString getTriggerColumns(GString tabSchema, GString tabName, GString triggerName);
+    GString getRoutineDefinition(GString catalog, GString routineName);
 
     //void setSimpleColType(enum_field_types type);
 
@@ -162,6 +165,8 @@ private:
     GString createConnectionString(CON_SET * pCs);
 
     GString connectInternal(CON_SET * pCs);
+    void fillReservedKeySeq();
+
     void clearPgRes();
 
     int m_iReadClobData;

@@ -63,7 +63,7 @@ void GXmlNode::addNode(GXmlNode * pNode)
 
 GXmlNode * GXmlNode::addNode(GString tagName)
 {
-    printf("adNode to childSeq, adding %s<-\n", (char*) tagName);
+    //printf("adNode to childSeq, adding %s<-\n", (char*) tagName);
     GXmlNode* pNode = new GXmlNode();
     pNode->_tagName = tagName;
     pNode->_parent = this;
@@ -80,7 +80,7 @@ int GXmlNode::setAttributeValue(GString attr, GString val)
 {
     for(int i = 1; i <= _attrSeq.numberOfElements(); ++i )
     {
-        if( _attrSeq.elementAtPosition(i)->Name )
+        if( _attrSeq.elementAtPosition(i)->Name == attr )
         {
             _attrSeq.elementAtPosition(i)->Value = val;
             return 0;
@@ -196,7 +196,7 @@ GString GXmlNode::internal_toString(int indentCount)
     GString indent;
     GString out;
     GString attrString;
-    printf("internal_toString, node: %s<-\n", (char*) this->_tagName);
+    //printf("internal_toString, node: %s<-\n", (char*) this->_tagName);
     if( _tagName.strip().length() == 0 && _nodeValue.length() )
     {
         return _nodeValue;
@@ -216,14 +216,15 @@ GString GXmlNode::internal_toString(int indentCount)
     for( int i = 1; i <= _childSeq.numberOfElements(); ++i )
     {
         out += "\n"+_childSeq.elementAtPosition(i)->internal_toString(indentCount+1);
-        printf("internal_toString, out(1): child: %i, %s\n", i, (char*) out);
+        //printf("internal_toString, out(1): child: %i, %s\n", i, (char*) out);
     }
     if( _tagName.strip().length() > 0 )
     {
         if( _childSeq.numberOfElements() ) out += "\n"+indent+"</"+_tagName+">";
+        else if(_nodeValue.length() ) out += "</"+_tagName+">";
         else out = out.stripTrailing(" ") + "/>";
     }
-    printf("internal_toString, out: %s\n", (char*) out);
+    //printf("internal_toString, out: %s\n", (char*) out);
     return out;
 }
 
@@ -278,6 +279,7 @@ GXml::GXml(GString xmlAsString)
     _lastErrCode = 0;
     _isInComment = 0;
     removeStartToken(_xmlAsString);
+    readAllNodes(_xmlAsString);
     //fillCommentSeq();
 }
 
@@ -312,7 +314,7 @@ int GXml::readFromFile(GString fileName)
 	int sz = ftell(fp);	
 	rewind(fp);
 	
-    char ch;
+    char ch, nextCh;
     char cr = 10;
     char lf = 13;
     int inComment = 0;
@@ -359,7 +361,22 @@ int GXml::readFromFile(GString fileName)
             //_xmlAsString += last;
             continue;
         }
-        if( !inComment && (ch == lf || ch == cr || ch == '\t'))  continue;
+        /* This pushes fgetc too far: "inComment->0" does trigger anymore
+        else if( ch == ' '  )
+        {
+            if( (nextCh = fgetc(fp)) != EOF )
+            {
+               if( nextCh != '/' && nextCh != '>')
+                {
+                    buf[++idx] = ch;
+                }
+                ch = nextCh;
+            }
+        }*/
+        if( !inComment && (ch == lf || ch == cr || ch == '\t'))
+        {
+            continue;
+        }
 
         buf[++idx] = ch;
         //printf("ptr(4): %s\n", ptr);
@@ -372,7 +389,7 @@ int GXml::readFromFile(GString fileName)
     _xmlAsString = GString(buf);
     delete [] buf;
     //printf("_xmlAsString: %s\n", (char*)_xmlAsString);
-    cleanInput();
+    //cleanInput();
     deb("readFromFile done reading");
 
 
@@ -957,6 +974,7 @@ GString GXml::removeStartToken(GString in)
 {
     //<?xml version="1.0" encoding="utf-8"?>
     int start = in.indexOf("<?xml");
+    if( start == 0 ) return in;
     int end = in.indexOf("?>");
     _xmlStartDeclaration = in.subString(start, end+2-start);
     return in.remove(start, end+2-start);
@@ -1062,6 +1080,8 @@ void GXml::readAllNodes(GString input)
             }
             if( pCurrentParent) deb("++Setting currentParent to "+pCurrentParent->tagName());
         }
+        GString s = pXmlNode->toString();
+        //printf("Node: %s\n", (char*) s);
     }
     deb("readAllNodes end");
 

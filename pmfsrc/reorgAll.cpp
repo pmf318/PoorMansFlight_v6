@@ -116,6 +116,7 @@ ReorgAll::ReorgAll( DSQLPlugin* pDSQL, QWidget *parent, GString tableName, int h
     if( m_pDSQL->getDBTypeName() == _DB2 ) reorgTab();
     if( m_pDSQL->getDBTypeName() == _DB2 ) runstatsTab();
     if( m_pDSQL->getDBTypeName() == _DB2 ) rebindTab();
+
 	alterTab();
     dropTab();
 }
@@ -2194,7 +2195,7 @@ void ReorgAll::fillColLV()
         dropLV->setRowHeight(i-1, QFontMetrics( dropLV->font()).height()+5);
 
 #if QT_VERSION >= 0x060000
-        pItem = new QTableWidgetItem(QString::fromLocal8Bit(GString(pmfTable.column(i)->colType()).toByteArr()));
+        pItem = new QTableWidgetItem(QString::fromLocal8Bit(GString(pmfTable.column(i)->colTypeName()).toByteArr()));
 #else
         pItem = new QTableWidgetItem(QString::fromLocal8Bit(GString(pmfTable.column(i)->colTypeName())));
 #endif

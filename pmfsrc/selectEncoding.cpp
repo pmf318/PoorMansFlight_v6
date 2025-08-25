@@ -45,7 +45,7 @@ SelectEncoding::SelectEncoding(DSQLPlugin* pDSQL, QWidget *parent )
     //grid->addWidget(new QLabel("to be used for this DB") , row++, 0, 1, 3);
 
 
-    clientEnc = getCurrentEncoding("SELECT current_setting('client_encoding')");
+    clientEnc = Helper::getCurrentClientEncoding(pDSQL);
 
     row++;
     grid->addWidget(new QLabel("Client: ", this), row, 0);
@@ -58,7 +58,7 @@ SelectEncoding::SelectEncoding(DSQLPlugin* pDSQL, QWidget *parent )
     QLineEdit * pSrvLE, *pCltLE;
     row++;
     grid->addWidget(new QLabel("   Server: ", this), row, 0);
-    pSrvLE = new QLineEdit(getCurrentEncoding("SELECT current_setting('server_encoding')"), this);
+    pSrvLE = new QLineEdit(Helper::getCurrentServerEncoding(pDSQL), this);
     //pSrvLE->setEnabled(false);
     pSrvLE->setReadOnly(true);
     pSrvLE->setDisabled(true);
@@ -255,6 +255,9 @@ int SelectEncoding::saveAsXml()
     GFile f( SelectEncoding::getEncFileName(), GF_OVERWRITE );
     if( f.initOK() )    {
         f.addLine(gXml.toString());
+        printf("-------gXML: -------------\n");
+        printf("%s\n", (char*) gXml.toString());
+        printf("-------gXML end -------------\n");
     }
 }
 

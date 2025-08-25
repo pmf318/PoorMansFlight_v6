@@ -114,7 +114,7 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
 #endif
 
 	//This needs to be called before QApplication: If needed, it will set "windows:darkmode=0"
-	GString style = Helper::getSensibleStyle();
+    GString style = Helper::getSensibleStyle();
     QApplication app(argc, argv);
 	
     QSettings settings(_CFG_DIR, "pmf6");

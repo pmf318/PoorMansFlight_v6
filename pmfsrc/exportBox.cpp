@@ -283,6 +283,7 @@ void ExportBox::setSelect(GString sel, GString table)
 */
 void ExportBox::setSelect(GString sel, GString table)
 {
+	deb(__FUNCTION__, "start");
     iAction = sel;
     iTableName = table;
 
@@ -303,16 +304,20 @@ void ExportBox::setSelect(GString sel, GString table)
                 (pDSQL->sqlType(i) >= 916 && pDSQL->sqlType(i) <= 970 ) ||
                 pDSQL->isLOBCol(i) || pDSQL->simpleColType(i) == CT_CLOB)
         {
+			deb(__FUNCTION__, "Col "+pDSQL->hostVariable(i)+" has lob type: "+GString(pDSQL->sqlType(i)));
             m_iLobCount++;
         }
     }
-    if( m_iLobCount > 0 ) m_iLobCount = getNumberOfLobFiles(pDSQL, sel);
+    if( m_iLobCount > 0 ) m_iLobFilesCount = getNumberOfLobFiles(pDSQL, sel);
     delete pDSQL;
     modeClicked();
+	deb(__FUNCTION__, "set m_iLobCount to "+GString(m_iLobCount));
+	deb(__FUNCTION__, "end");
 }
 
 int ExportBox::getNumberOfLobFiles(DSQLPlugin * pDSQL,GString selectStmt)
 {
+    deb(__FUNCTION__, "start");
     if( pDSQL->getDBTypeName() == _POSTGRES ) return 1;
     GString getSumOfCols;
     for(int i=1; i<= (int)pDSQL->numberOfColumns(); ++i)
@@ -326,6 +331,7 @@ int ExportBox::getNumberOfLobFiles(DSQLPlugin * pDSQL,GString selectStmt)
     }
     getSumOfCols = "select ("+getSumOfCols.stripTrailing("+") + ")/1024/1024/4096+1 from ("+selectStmt+")";
     pDSQL->initAll(getSumOfCols);
+    deb(__FUNCTION__, "count: "+pDSQL->rowElement(1,1));
     return pDSQL->rowElement(1,1).asInt();
 }
 
@@ -423,7 +429,7 @@ void ExportBox::ExportThread::run()
 
 void ExportBox::askLobExport()
 {
-
+    deb(__FUNCTION__, "start");
     if( m_iLobCount == 0 ) return;
 
     GString msg = "There are LOBs present. Do you want to export them too?";
@@ -437,6 +443,7 @@ void ExportBox::askLobExport()
     }
     if( exportLobCB->isChecked()  )
     {
+        deb(__FUNCTION__, "expLobs is checked");
         if( m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_LOB, "lobsinsepfiles") == 0 )
         {
             int pathCount = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_LOB, "filecount").asInt();
@@ -453,6 +460,7 @@ void ExportBox::askLobExport()
             }
         }
     }
+    deb(__FUNCTION__, "done");
 }
 
 void ExportBox::OKClicked()
@@ -635,16 +643,19 @@ void ExportBox::startExport()
         if( erc) m_gstrExpErr ="Export failed. ErrCode: "+GString(erc)+", ErrMsg: "+err;
     }
     else if( exportLobCB->isChecked()  )
-	{
+	{		
+        deb(__FUNCTION__, "DB2, exporting LOBs....");
         //get result count:
         GString selCount = "Select count (*) from ("+selCmd+")";
         pDSQL->initAll(selCount);
 
         long count = pDSQL->rowElement(1,1).asLong();
+        deb(__FUNCTION__, "count: "+GString(count));
 		count = count / 1000 + 1;
 
+		deb(__FUNCTION__, "m_iLobCount: "+GString(m_iLobCount));
         count *= m_iLobCount;
-
+        deb(__FUNCTION__, "count lobs: "+GString(count)+", lobCOunt: "+GString(m_iLobCount));
         modififier = m_pExpImpOptions->createModifiedString(ExpImpOptions::TYP_LOB) + " "+ modififier;
         int pathCount = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_LOB, "filecount").asInt();
         GSeq<GString> pathSeq;
@@ -652,6 +663,9 @@ void ExportBox::startExport()
         {
             pathSeq.add(path.strip());
         }
+		if( m_pGDeb) pPlg->setGDebug(m_pGDeb);
+        deb(__FUNCTION__, "calling export API. format:" +format+", selCmd: "+selCmd+", path: "+path+", file: "+file+", count: "+GString(count)+", mod: "+modififier);
+        count = 1;
         pPlg->exportTable(format, selCmd, path+"PMF_EXP.LOG", &pathSeq, file, count, modififier);
 	}
     else if( m_pIDSQL->getDBType() == DB2 )
@@ -751,4 +765,8 @@ void ExportBox::mb(GString msg)
 }
 
 
+void ExportBox::deb(GString fnName, GString txt)
+{
+    if( m_pGDeb ) m_pGDeb->debugMsg("ExportBox", 1, "::"+fnName+" "+txt);
+}
 

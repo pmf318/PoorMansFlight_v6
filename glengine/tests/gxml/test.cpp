@@ -38,15 +38,17 @@ void formatXmlFromString(GString in);
 void createXml();
 void fillXml();
 void updateXml();
+void updateEbkXml();
 
 
 int main(int argv, char **args)
 {
-
+    updateEbkXml();
+    return 0;
     createXml();
     fillXml();
     updateXml();
-    //return 0;
+    return 0;
 
 //    formatXml("db2.xml");
 //    return 0;
@@ -103,6 +105,21 @@ int main(int argv, char **args)
     return 0;
 }
 
+void updateEbkXml()
+{
+    remove("EbkDeviceList_out.xml");
+    GXml xml;
+    xml.readFromFile("EbkDeviceList.xml");
+    GXmlNode *pRoot = xml.getRootNode();
+    deb("RootName: "+pRoot->tagName());
+    GFile f( "EbkDeviceList_out.xml", GF_OVERWRITE );
+    if( f.initOK() )    {
+        f.addLine(xml.toString());
+    }
+
+
+}
+
 void updateXml()
 {
     GXml gXml;
@@ -138,7 +155,7 @@ void fillXml()
         encNode->addAttribute("pos", GString(i));
         encNode->addAttribute("host", "bla");
     }
-    GFile f( "someTest2.xml", GF_OVERWRITE );
+    GFile f( "someTest.xml", GF_OVERWRITE );
     if( f.initOK() )    {
         f.addLine(gXml.toString());
     }
