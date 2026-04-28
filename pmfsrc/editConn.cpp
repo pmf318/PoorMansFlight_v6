@@ -213,6 +213,8 @@ int EditConn::hasChanged()
 
 void EditConn::setNewCsData()
 {
+    m_pNewCS->PwdCmd  = "";
+    m_pNewCS->ReconnTimeout = 0;
     GString options = "";
     if( m_pConSet->Type == _POSTGRES )
     {

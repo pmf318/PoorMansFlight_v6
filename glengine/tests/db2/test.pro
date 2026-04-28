@@ -31,6 +31,7 @@ DEFINES += UDB_QT4
 DEFINES -= UNICODE
 ###############
 
+DEFINES += DEBUG_GUI
 ###CONFIG+=link_prl
 CONFIG += THREAD
 #CONFIG -= DEBUG
@@ -90,7 +91,8 @@ LIBS += ../../lib/glengineQT.lib
 LIBS += WS2_32.lib user32.lib
 }
 unix:!macx{
-LIBS += ../../lib/libglengineQT.a
+#LIBS += ../../lib/libglengineQT.a
+LIBS += /home/moi/develop/c/pmf6/glengine/lib/libglengineQT.a
 #LIBS += -L$(HOME)/sqllib/lib -ldb2
 LIBS += -ldl
 ##ODBC## LIBS += $(QTDIR)/plugins/sqldrivers/libqsqlodbc.so

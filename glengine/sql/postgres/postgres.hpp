@@ -130,9 +130,6 @@ private:
     GString m_strLastError;
     int     m_iLastSqlCode;
     int writeToFile(GString fileName, GString data, int len);
-    GString tabSchema(GString table, int removeDoubleQuotes = 0);
-    GString tabName(GString table, int removeDoubleQuotes = 0);
-    GString context(GString table);
     GString addQuotes(GString in);
 
     void createIndexRow(QTableWidget *pWdgt, int row,
@@ -166,6 +163,8 @@ private:
 
     GString connectInternal(CON_SET * pCs);
     void fillReservedKeySeq();
+    GString reconnectInternal(CON_SET *pCS);
+    int disconnectInternal();
 
     void clearPgRes();
 
@@ -213,8 +212,6 @@ public:                              // Public section
 
     VCExport int sqlCode();
     VCExport GString sqlError();
-
-
 
     VCExport int getTabSchema();
     VCExport int getTables(GString schema);
@@ -273,6 +270,8 @@ public:                              // Public section
     VCExport GString currentDatabase();
 
     long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
 
 
 #ifdef  QT4_DSQL
@@ -327,6 +326,8 @@ public:                              // Public section
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion();
 };
 
 #endif

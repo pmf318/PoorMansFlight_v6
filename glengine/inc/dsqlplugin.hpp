@@ -245,7 +245,10 @@ public:
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
-
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion();
 };
 #endif
 

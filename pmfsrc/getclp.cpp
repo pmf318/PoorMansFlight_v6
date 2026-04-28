@@ -556,8 +556,8 @@ void Getclp::writeAlias(QFile *outFile, OptionsTab* pOptTab, TABLE_PROPS *pProps
         createTabStmt = " stmt=\""+createTabStmt+";\"";
     }
     GString baseInfo = " base_schema=\""+pProps->BaseTabSchema+"\" base_name=\""+pProps->BaseTabName+"\"";
-    writeToUtf8File(outFile, "\t<alias schema=\""+Helper::tableSchema(iTableName, m_pDSQL->getDBType())+"\" name=\""+
-                    Helper::tableName(iTableName, m_pDSQL->getDBType())+"\""+baseInfo+createTabStmt+ " >");
+    writeToUtf8File(outFile, "\t<alias schema=\""+m_pDSQL->tabSchema(iTableName)+"\" name=\""+
+                                 m_pDSQL->tabName(iTableName)+"\""+baseInfo+createTabStmt+ " >");
     writeColumns(outFile);
     writeToUtf8File(outFile, "\t</alias>");
 }
@@ -582,7 +582,7 @@ void Getclp::writeMQT(QFile *outFile, OptionsTab* pOptTab)
     else createTabStmt = "";
 
     writeToUtf8File(outFile, "\t<mqt schema=\""+Helper::tableSchema(iTableName, m_pDSQL->getDBType())+
-                    "\" name=\""+Helper::tableName(iTableName, m_pDSQL->getDBType())+"\""+tableSpaceAttribute+createTabStmt+ " >");
+                                 "\" name=\""+m_pDSQL->tabName(iTableName)+"\""+tableSpaceAttribute+createTabStmt+ " >");
 
     writeColumns(outFile);
     writeToUtf8File(outFile, "\t</mqt>");
@@ -618,8 +618,8 @@ void Getclp::writeTable(QFile *outFile, OptionsTab* pOptTab)
     }
     else createTabStmt = "";
 
-    writeToUtf8File(outFile, "\t<table schema=\""+Helper::tableSchema(iTableName, m_pDSQL->getDBType())+
-                    "\" name=\""+Helper::tableName(iTableName, m_pDSQL->getDBType())+"\""+tableSpaceAttribute+createTabStmt+ " >");
+    writeToUtf8File(outFile, "\t<table schema=\""+m_pDSQL->tabSchema(iTableName)+
+                    "\" name=\""+m_pDSQL->tabName(iTableName)+"\""+tableSpaceAttribute+createTabStmt+ " >");
 
     writeColumns(outFile);
 
@@ -854,8 +854,8 @@ void Getclp::keyPressEvent(QKeyEvent *event)
 GString Getclp::tableSpace(GString tableName)
 {
     if( m_pDSQL->getDBType() != DB2ODBC && m_pDSQL->getDBType() != DB2 ) return "";
-    GString schema = tableName.subString(1, tableName.indexOf(".")-1).strip("\"");
-    GString table  = tableName.subString(tableName.indexOf(".")+1, tableName.length()).strip().strip("\"");
+    GString schema = m_pDSQL->tabSchema(tableName);
+    GString table  = m_pDSQL->tabName(tableName);
     GString err = m_pDSQL->initAll("Select TBSPACE from SYSCAT.TABLES where tabschema='"+schema+"' and tabname='"+table+"'");
     if( err.length() ) return "";
     return m_pDSQL->rowElement(1,1).strip("'");

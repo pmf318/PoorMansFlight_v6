@@ -10,7 +10,6 @@
 #endif
 
 #include <QGridLayout>
-#include <QDesktopServices>
 
 
 #include <QColorDialog>
@@ -25,6 +24,7 @@
 #include <QProcess>
 #include <QToolButton>
 #include <QDesktopServices>
+#include <QScreen>
 
 
 #include <sys/stat.h>
@@ -44,6 +44,7 @@
 #include "tabSpace.h"
 #include "tbSize.h"
 #include "getSnap.h"
+#include "pgsqlMon.h"
 #include "pmfCfg.h"
 #include "getclp.h"
 #include "querydb.h"
@@ -87,7 +88,7 @@ extern "C" int _except_handler4_common() {
 Pmf::Pmf(GDebug *pGDeb, int threaded)
 {	
 	//QStyleHints styleHints = this->styleHints();
-	
+
     aThread = NULL;
     m_pGDeb = pGDeb;
     m_iThreaded = threaded;
@@ -101,13 +102,11 @@ Pmf::Pmf(GDebug *pGDeb, int threaded)
     m_gstrPwdCmd = "";
     timerCount = 0;
     m_iColorScheme = PmfColorScheme::None;
-
 	createGUI();
     m_tabWdgt = new QTabWidget;
     m_tabWdgt->setMovable(true);
     m_tabWdgt->setTabsClosable(true);
     connect(m_tabWdgt, SIGNAL(tabCloseRequested(int)), this, SLOT(closeTabClicked(int)));
-
 
     m_mnuMainMenu = new QMenu("Menu", this);
     m_mnuAdmMenu = new QMenu("Administration", this);
@@ -115,20 +114,20 @@ Pmf::Pmf(GDebug *pGDeb, int threaded)
     m_mnuBookmarkMenu = new QMenu("Bookmarks", this);
     m_mnuSettingsMenu = new QMenu("Settings", this);
     m_mnuMelpMenu = new QMenu("Help", this);
-
     //m_pDB2Menu = NULL;
     m_pIDSQL = NULL;
     connect( m_tabWdgt, SIGNAL( currentChanged ( int ) ), this, SLOT( curTabChg(int) ) );
 
 	m_iCurrentTab = -1;
 	    
-
     QVBoxLayout *mainVBox = new QVBoxLayout;
     createInfoArea();
     mainVBox->addWidget(reconnectInfoBox);
     mainVBox->addWidget(m_tabWdgt);
     QWidget *widget = new QWidget();
+    //QMainWindow *widget = new QMainWindow();
     widget->setLayout(mainVBox);
+
     setCentralWidget(widget);
 
     deb("ctor: Disabling WinErrMsgBox on LoadLibrary failure. Set once in the application.");
@@ -183,9 +182,9 @@ Pmf::~Pmf()
 void Pmf::createInfoArea()
 {
     reconnectInfoBox = new QGroupBox();
-    QGridLayout *reconnectInfoLayout = new QGridLayout(this);
+    //QGridLayout *reconnectInfoLayout = new QGridLayout(this);
+	QGridLayout *reconnectInfoLayout = new QGridLayout();
     QSpacerItem * spacer = new QSpacerItem(10, 10);
-
     reconnectInfoBox->setLayout(reconnectInfoLayout);
     reconnectInfoLE = new QLineEdit(this);
     reconnectInfoLE->setReadOnly(true   );
@@ -579,7 +578,8 @@ void Pmf::createMenu(GString dbTypeName)
     //if( !m_pIDSQL ) return;
 	int dbt;
     if( dbTypeName == "DB2" ) dbt = 1;
-	else dbt = 2;
+    else if( dbTypeName == "Postgres" ) dbt = 2;
+    else dbt = 3;
 	
 
     menuBar()->clear();
@@ -651,6 +651,7 @@ void Pmf::createMenu(GString dbTypeName)
     //Administration
     const char * nought = ""; //resolution probs on Manjaro
     if( dbt == 1 ) m_mnuAdmMenu->addAction("Snapshot", this, SLOT(snapShot()));
+    else if( dbt == 2 ) m_mnuAdmMenu->addAction("Monitor", this, SLOT(snapShot()));
     else m_mnuAdmMenu->addAction("<DB2 only>", this, nought);
 
     //Table stuff
@@ -1014,8 +1015,9 @@ void Pmf::createNewTab(GString cmd, int asNext)
     {
         pTE->setCmdLine(cmd);
         //pTE->okClick();
-        pTE->reload(cmd, pTE->isChecked(_AUTOLOADTABLE) ? -1 : 0);
+        //pTE->reload(cmd, pTE->isChecked(_AUTOLOADTABLE) ? -1 : 0);
         pTE->setTableNameFromStmt(cmd);
+        pTE->reload(cmd, pTE->isChecked(_AUTOLOADTABLE) ? -1 : 0);
         pTE->fillSelectCBs();
     }
     pTE->loadCmdHist();
@@ -1222,7 +1224,7 @@ GString Pmf::currentSchema()
     {
          return "";
     }
-    return s.subString(1, s.lastIndexOf(".")-1);
+    return m_pIDSQL->tabSchema(s);
 }
 GString Pmf::currentTable()
 {
@@ -1511,13 +1513,22 @@ void Pmf::getTabSpace()
 }
 void Pmf::snapShot()
 {
-    GetSnap * foo = new GetSnap(m_pIDSQL, this);
-    //!Dark this->getColorScheme();
+    if( m_pIDSQL->getDBType() == DB2 )
+    {
+        GetSnap * foo = new GetSnap(m_pIDSQL, this);
+        foo->setDBName(m_gstrDBName);
+        if( !m_gstrNODE.length() ) m_gstrNODE = "DB2";
+        foo->exec();
+        delete foo;
+    }
+    else if( m_pIDSQL->getDBType() == POSTGRES )
+    {
+        PgsqlMon * foo = new PgsqlMon(m_pIDSQL, this);
+        foo->setDBName(m_gstrDBName);
+        foo->exec();
+        delete foo;
+    }
 
-	foo->setDBName(m_gstrDBName);
-	if( !m_gstrNODE.length() ) m_gstrNODE = "DB2";
-	foo->exec();	
-    delete foo;
 }
 void Pmf::createDDL()
 {
@@ -1820,6 +1831,10 @@ void Pmf::createCheckBoxActions()
     m_actAutoLoadTable = new QAction("Auto load table", this);
     setAndConnectActions(settings, m_actAutoLoadTable, _AUTOLOADTABLE, "Y");
 
+    m_actExpandClobData = new QAction("Expand CLOB data", this);
+    setAndConnectActions(settings, m_actExpandClobData, _EXPANDCLOBDATA, "N");
+
+
     m_mnuSettingsMenu->addSeparator();
 
     m_actEnterToSave = new QAction("ENTER to Save/Update", this);
@@ -1872,6 +1887,7 @@ void Pmf::checkBoxAction()
     else if( action == m_actCountAllRows && action->isChecked()) msg("Enabling this will do a \nSELECT COUNT(*) FROM <table>\nthe result will be displayed at the bottom in the 'info' field.\n\nBe aware that this may take a lot of time." );
     else if( action == m_actConvertGuid && action->isChecked()) msg("Enabling this will convert GUIDs between DB2, SqlServer and Postgres format.\nOnly useful when copying&pasting between those databases." );
     else if( action == m_actAutoLoadTable ) msg("- Enabled: When you select a table (from the drop-down), it will automatically load.\n- Disabled: After selecting a table, you need to click 'Open' to load it. Use this to avoid long loading times." );
+    else if( action == m_actExpandClobData ) msg("- Enabled: CLOB data will be displayed in full. Be aware that this might take a lot of memory. \n- Disabled: CLOB data will masked as 'DSQL@CLOB'\n\nReload tables after changing this setting.");
 
     //if( action == m_actShowCloseOnTabs)m_tabWdgt->setTabsClosable(m_tabWdgt->tabsClosable() ? false : true );
 

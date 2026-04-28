@@ -1,13 +1,22 @@
 #include "pmfTable.h"
 
 
-PmfTable::PmfTable(DSQLPlugin *pDSQL, GString tabName)
+PmfTable::PmfTable(DSQLPlugin *pDSQL, GString fullTableName)
 {
     m_pDSQL = new DSQLPlugin(*pDSQL);
-    m_tableName = tabName;
+    m_fullTableName = fullTableName;
+    m_tableSchema = m_pDSQL->tabSchema(m_fullTableName);
+    m_tableName = m_pDSQL->tabName(m_fullTableName);
     this->init();
 }
 
+PmfTable::PmfTable(DSQLPlugin* pDSQL, GString tableSchema, GString tableName)
+{
+    m_pDSQL = new DSQLPlugin(*pDSQL);
+    m_fullTableName = tableSchema+"."+tableName;
+    m_tableSchema = tableSchema.strip("\"");
+    m_tableName = tableName.strip("\"");
+}
 PmfTable::~PmfTable()
 {
     delete m_pDSQL;
@@ -25,7 +34,7 @@ int PmfTable::init()
     m_viewStatement = "";
     m_createStatement = "";
 
-    TABLE_PROPS props = m_pDSQL->getTableProps(m_tableName);
+    TABLE_PROPS props = m_pDSQL->getTableProps(m_fullTableName);
     _baseTabName = props.BaseTabName;
     _baseTabSchema = props.BaseTabSchema;
     _tableType = props.TableType;
@@ -35,7 +44,7 @@ int PmfTable::init()
     {
         m_pDSQL->getColSpecs(_baseTabSchema+"."+_baseTabName, &m_colDescSeq);
     }
-    else m_pDSQL->getColSpecs(m_tableName, &m_colDescSeq);
+    else m_pDSQL->getColSpecs(m_fullTableName, &m_colDescSeq);
 
     for(int i = 1; i <= m_colDescSeq.numberOfElements(); ++i)
     {
@@ -43,65 +52,34 @@ int PmfTable::init()
     }
     m_colDescSeq.removeAll();
 
-    m_pDSQL->getUniqueCols(m_tableName, &m_unqColNameSeq);
+    m_pDSQL->getUniqueCols(m_fullTableName, &m_unqColNameSeq);
     return 0;
 }
 
 GString PmfTable::quotedName()
 {
-    m_tableName = m_tableName.stripLeading("\"").stripTrailing("\"");
-    return "\"" + m_tableName + "\"";
+    m_fullTableName = m_fullTableName.stripLeading("\"").stripTrailing("\"");
+    return "\"" + m_fullTableName + "\"";
 }
 
 GString PmfTable::unQuotedName()
 {
-    return GString(m_tableName).removeAll('\"');
+    return GString(m_fullTableName).removeAll('\"');
 }
 
 GString PmfTable::tabName()
 {
-    GString table = m_tableName;
-    table.removeAll('\"');
-    if( m_pDSQL->getDBType() == SQLSERVER )
-    {
-        if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-        if( table.occurrencesOf(".") == 2 ) table = table.remove(1, table.indexOf("."));
-        return table.subString(table.indexOf(".")+1, table.length()).strip();
-    }
-    else if( m_pDSQL->getDBType() == DB2 || m_pDSQL->getDBType() == DB2ODBC || m_pDSQL->getDBType() == MARIADB || m_pDSQL->getDBType() == POSTGRES )
-    {
-        if( table.occurrencesOf(".") == 1 ) return table.subString(table.indexOf('.')+1, table.length()).strip().strip("\"");
-    }
-    return "";
+    return m_tableName;
 }
 
 GString PmfTable::tabSchema()
 {
-    GString table = m_tableName;
-    table.removeAll('\"');
-    if( m_pDSQL->getDBType() == SQLSERVER )
-    {
-        if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-        if( table.occurrencesOf(".") == 2 ) table.remove(1, table.indexOf("."));
-        return table.subString(1, table.indexOf(".")-1);
-    }
-    else if( m_pDSQL->getDBType() == DB2 || m_pDSQL->getDBType() == DB2ODBC || m_pDSQL->getDBType() == MARIADB || m_pDSQL->getDBType() == POSTGRES)
-    {
-        if( table.occurrencesOf(".") == 1 ) return table.subString(1, table.indexOf('.')-1).strip("\"");
-    }
-    return "";
+    return m_tableSchema;
 }
 
 GString PmfTable::context()
 {
-    GString table = m_tableName;
-    table.removeAll('\"');
-    if( m_pDSQL->getDBType() == SQLSERVER )
-    {
-        if( table.occurrencesOf(".") != 2 ) return "";
-        return table.subString(1, table.indexOf(".")-1);
-    }
-    return "";
+    return m_pDSQL->tabSchema(m_fullTableName);
 }
 
 int PmfTable::columnCount()
@@ -129,7 +107,7 @@ GString PmfTable::createTabStmt()
     if( m_createStatement.length() ) return m_createStatement;
 
     GString out, defVal, colLen, colName;
-    out = ("CREATE TABLE "+m_tableName+" (\n" );
+    out = ("CREATE TABLE "+m_fullTableName+" (\n" );
     for(int i = 1; i <= (int)m_colSeq.numberOfElements(); ++i )
     {
         PmfColumn *pmfCol = m_colSeq.elementAtPosition(i);
@@ -161,7 +139,7 @@ GString PmfTable::createTabStmt()
         GString err = m_pDSQL->initAll(cmd);
         if( err.length() == 0 && m_pDSQL->numberOfRows() == 1)
         {
-            m_createStatement += "alter table "+m_tableName+" owner to \""+m_pDSQL->rowElement(1,1).strip("'")+"\"";
+            m_createStatement += "alter table "+m_fullTableName+" owner to \""+m_pDSQL->rowElement(1,1).strip("'")+"\"";
         }
     }
     return m_createStatement;
@@ -173,7 +151,7 @@ GString PmfTable::ddlForView()
 
     if( _tableType == TYPE_TYPED_VIEW || _tableType == TYPE_UNTYPED_VIEW )
     {
-        m_viewStatement = m_pDSQL->getDdlForView(m_tableName);
+        m_viewStatement = m_pDSQL->getDdlForView(m_fullTableName);
     }
     else m_viewStatement = "";
     return m_viewStatement;

@@ -84,6 +84,7 @@ public:
    VCExport   int readFromXmlFile(GString fileName);
    VCExport   int replaceValue(GString key, GString value);
    VCExport   void addOrReplace(GString key, GString value);
+   VCExport   void clear();
 
 };
 #endif

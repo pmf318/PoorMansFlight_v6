@@ -1305,27 +1305,24 @@ int mariaDB::getUniqueCols(GString table, GSeq <GString> * colSeq)
 
 GString mariaDB::tabName(GString table)
 {
-    table = table.removeAll('\"');
-    deb("mariaDB::tabName: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table = table.remove(1, table.indexOf("."));
-    return table.subString(table.indexOf(".")+1, table.length()).strip();
+    return GStuff::tabName(table, true).strip("\"");
 }
 GString mariaDB::context(GString table)
 {
-    table.removeAll('\"');
-    deb("mariaDB::context for "+table);
-    if( table.occurrencesOf(".") != 2 ) return "";
-    return table.subString(1, table.indexOf(".")-1);
+    return GStuff::tabContext(table).strip("\"");
 }
+
+GString mariaDB::serverVersion( )
+{
+    this->initAll("select version()");
+    if( this->numberOfRows() > 0 ) return this->rowElement(1,1).strip("'");
+    return "<Failed to get version>";
+}
+
 
 GString mariaDB::tabSchema(GString table)
 {
-    table.removeAll('\"');
-    deb("mariaDB::tabSchema: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table.remove(1, table.indexOf("."));
-    return table.subString(1, table.indexOf(".")-1);
+    return GStuff::tabSchema(table, true).strip("\"");
 }
 
 void mariaDB::createXMLCastString(GString &xmlData)

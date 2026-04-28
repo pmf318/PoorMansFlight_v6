@@ -1160,6 +1160,10 @@ int GXml::findEndNode(GString input, int startPos, GString nodeName)
     return endPos;
 }
 
+GString GXml::getValue()
+{
+    return getValue(this->toString());
+}
 
 
 GString GXml::getNodeName(GString in)

@@ -182,6 +182,7 @@ SOURCES += ./connectionInfo.cpp
 SOURCES += ./newConn.cpp
 SOURCES += ./editConn.cpp
 SOURCES += ./passwdFld.cpp
+SOURCES += ./pgsqlMon.cpp
 
 HEADERS += ./pmf.h \
     sqlHighlighter.h \
@@ -245,6 +246,7 @@ HEADERS += ./connectionInfo.h
 HEADERS += ./newConn.h
 HEADERS += ./editConn.h
 HEADERS += ./passwdFld.h
+HEADERS += ./pgsqlMon.h
 
 
 TARGET= pmf

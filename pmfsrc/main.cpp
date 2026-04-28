@@ -119,6 +119,7 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
 	
     QSettings settings(_CFG_DIR, "pmf6");
     GString prevStyle = settings.value("style", "").toString();
+    
 
     //Disable DarkMode completely if user does not want it.
     if( (prevStyle.length() && !prevStyle.occurrencesOf(_DARK_THEME)) || !Helper::isSystemDarkPalette())
@@ -204,8 +205,9 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
 	message = "Hit a massive bug. If you can reproduce this, drop me a mail. PMF will crash now.";
 	try {
         pGDeb->debugMsg("main", 1, "Creating pmf...");
-
+        printf("creating pmf\n");
         Pmf pmf(pGDeb, threaded);
+        printf("creating pmf done\n");
         app.installEventFilter(new myEventFilter(&app, &pmf));
 		//!Dark
 		/* 
@@ -232,13 +234,33 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
             pmf.setGeometry(getDefaultGeometry());
         }
         else
-        {            
-            pmf.restoreGeometry(settings.value("geometry").toByteArray());
+        {     
+	
+           pmf.restoreGeometry(settings.value("geometry").toByteArray());
+/*
 #if QT_VERSION >= 0x060000
+			int lastScreenUsed = settings.value("lastScreenUsed", -1).toInt();
+			lastScreenUsed = -1;
+			printf("lastScreenUsed: %i\n", lastScreenUsed);
             QRect screenGeometry = QGuiApplication::primaryScreen()->geometry();
+            QList<QScreen* >qScreens =  QGuiApplication::screens();
+            for(int i = 0; i < qScreens.count(); ++i )
+            {
+                QScreen *qS = qScreens.at(i);
+                if( qS == QGuiApplication::primaryScreen() )  printf("Found PRiMARY screen at %i\n", i);
+				else printf("Found other screen at %i\n", i);
+                if( i == lastScreenUsed )
+                {
+					printf("Setting to last screen: %i\n", lastScreenUsed);
+                    QRect screenGeometry = qS->geometry();
+                    pmf.move(screenGeometry.x(), screenGeometry.y());
+                    pmf.resize(screenGeometry.width(), screenGeometry.height());
+                }
+            }
 #else
             QRect screenGeometry = QApplication::desktop()->screenGeometry();
 #endif
+
             int posX, posY, width, height;
             pmf.getGeometry(&posX, &posY, &width, &height);
             if( posY + height > screenGeometry.height() || posX + width >screenGeometry.width()
@@ -248,13 +270,13 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
                 printf("Setting Geometry: x: %i, y: %i, w: %i, h: %i\n", 30, 50, min(screenGeometry.width()-60, 1200), min(screenGeometry.height()-100, 900));
                 pmf.setGeometry(30, 50, min(screenGeometry.width()-60, 1200), min(screenGeometry.height()-100, 900));
             }
+*/
         }
 
         //This is rather ham-fisted, alas we cannot get a QRect from "settings.value("geometry").toByteArray()"
         //but as a safe guard, this will do.
         //checkGeometry(&pmf);
 
-        QColor col =  pmf.palette().color(pmf.backgroundRole()); //.color(QWidget::backgroundRole());
         QString prevStyle = settings.value("style", "").toString();
         //if( prevStyle.length() == 0  )
         {
@@ -281,6 +303,19 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
         app.exec();
         pGDeb->debugMsg("main", 1, "app done.");
         settings.setValue("geometry", pmf.saveGeometry());
+#if QT_VERSION >= 0x060000
+        QList<QScreen* >qScreens =  QGuiApplication::screens();
+        for(int i = 0; i < qScreens.count(); ++i )
+        {
+            QScreen *qS = qScreens.at(i);
+			printf("Saving last screen, checking: %i\n", i);
+            if( qS == QGuiApplication::primaryScreen() )  
+			{
+				printf("Storing last screen: %i\n", i);
+				settings.setValue("lastScreenUsed", i);
+			}
+        }
+#endif
         //settings.setValue("font", pmf.font().toString());
         //settings.remove("font");
 

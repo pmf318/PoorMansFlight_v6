@@ -206,8 +206,6 @@ private:
 
    int loadFileIntoBuf(GString fileName, unsigned char** fileBuf, SQLINTEGER *size, int type);
    void setSimpleTypeSeq(int colType);
-   GString tabSchema(GString table);
-   GString tabName(GString table);
    int getIdentityColParams(GString table, int *start, int * incr);
    void clearCommSequences();
    GString readErrorState(SQLHSTMT stmt = 0);
@@ -383,6 +381,10 @@ VCExport void writeToLB(QListWidget * pLB, GString message);
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion();
 };
 
 

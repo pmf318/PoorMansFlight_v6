@@ -95,7 +95,9 @@
     #ifdef SQL_SS_XML
         #define SQLSRV_XML SQL_SS_XML
     #else
-        #define SQLSRV_XML      1
+        //Current (Oct/2025) FreeTDS/ODBC driver will give -152 for XML cols (as it should)
+        //#define SQLSRV_XML      1
+        #define SQLSRV_XML      -152
     #endif
 #endif
 
@@ -194,9 +196,7 @@
       int writeToFile(GString fileName, char** buf, int len);
       int handleLobsAndXmls(int col, GString * out, int getFullXML, short* isNull);
 	  void handleDateTimeString(GString &in);
-      GString tabSchema(GString table);
-      GString tabName(GString table);
-	  GString context(GString table);
+
 
 
       void createIndexRow(QTableWidget *pWdgt, int row,
@@ -366,6 +366,10 @@
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion( );
   };
 
 #endif

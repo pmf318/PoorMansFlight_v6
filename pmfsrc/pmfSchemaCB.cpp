@@ -4,7 +4,7 @@
 //
 #include "pmfSchemaCB.h"
 
-#include <signal.h>
+//#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h> 
 //#include <windows.h> 

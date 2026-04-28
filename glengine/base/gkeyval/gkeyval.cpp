@@ -19,6 +19,12 @@ GKeyVal::GKeyVal(int debugMode)
 
 GKeyVal::~GKeyVal()
 {
+    clear();
+}
+
+
+void GKeyVal::clear()
+{
     KEY_VAL * pKV;
     while( !_keyValSeq.isEmpty() )
     {
@@ -27,8 +33,6 @@ GKeyVal::~GKeyVal()
         _keyValSeq.removeFirst();
     }
 }
-
-
 
 void GKeyVal::add(GString key, GString val)
 {

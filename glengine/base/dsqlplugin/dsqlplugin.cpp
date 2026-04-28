@@ -788,3 +788,25 @@ GString DSQLPlugin::reconnect(CON_SET *pCS)
 {
     return m_pIDSQL->reconnect(pCS);
 }
+
+GString DSQLPlugin::tabSchema(GString table)
+{
+    return m_pIDSQL->tabSchema(table);
+}
+
+GString DSQLPlugin::tabName(GString table )
+{
+    if( !m_pIDSQL ) return "";
+    return m_pIDSQL->tabName(table);
+}
+
+GString DSQLPlugin::context(GString table )
+{
+    return m_pIDSQL->context(table);
+}
+
+GString DSQLPlugin::serverVersion( )
+{
+    return m_pIDSQL->serverVersion();
+}
+

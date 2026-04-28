@@ -627,7 +627,7 @@ EXEC SQL CLOSE CRS3;
     {
         EXEC SQL FETCH cur1 USING DESCRIPTOR :*sqldaptr;
         //EXEC SQL FETCH cur1 INTO  :*sqldaptr;
-        if( sqlca.sqlcode ) break;
+		if( sqlca.sqlcode < 0 || sqlca.sqlcode == 100 ) break;		
         if( iStop ){tm("Received Stop"); break;}
         if( maxLines >= 0 && lines >= maxLines ) break;
         pRow = new GRowHdl();
@@ -1233,7 +1233,7 @@ void dsqlobj::setCellData(DATA_CELL*pCell, struct sqlda* sqldaptr, short col )
         }
         else length = *longPtr;
         tm("ClobLen(2): "+GString(length));
-        if( length <= XML_MAX ) fldData = GString((char*) ((char*)(sqldaptr->sqlvar[col].sqldata)+4), length);
+        if( length <= XML_MAX || m_iReadCLOBs ) fldData = GString((char*) ((char*)(sqldaptr->sqlvar[col].sqldata)+4), length);
         else fldData = "@DSQL@ CLOB";
         //printf("col: %i, is CLOB, fldData: %s\n", col, (char*) fldData);
         break;
@@ -3233,6 +3233,7 @@ int dsqlobj::uploadLongBuffer( GString cmd, GString data, int isBinary )
         iErrCode = SQLCODE;
         //Do not free sqlda on -104
         if( SQLCODE != -104) free_da(sqlDA);
+        delete [] buf;
         return SQLCODE;
     }
     tm("pos3");
@@ -3241,6 +3242,8 @@ int dsqlobj::uploadLongBuffer( GString cmd, GString data, int isBinary )
     {
         iErrCode = SQLCODE;
         tm("CODE: "+GString(SQLCODE)+", err: "+sqlError());
+        delete [] buf;
+        free(sqlDA);
         return SQLCODE;
     }
     tm("pos4");
@@ -3527,12 +3530,13 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
     strcpy(sqlGetBlob, cmd);
     EXEC SQL PREPARE stmt2 FROM :sqlGetBlob;
     tm("retrieveBlob: rc after prep: "+GString(SQLCODE));
-    if (SQLCODE) return SQLCODE;
+    if (SQLCODE) { free(loc_sqlDA); return SQLCODE; }
+
 
     //Step 3: Describe the statement into the sqlDA
     EXEC SQL DESCRIBE stmt2 INTO :*loc_sqlDA;
     tm("retrieveBlob: rc after desc: "+GString(SQLCODE));
-    if (SQLCODE) return SQLCODE;
+    if (SQLCODE) { free(loc_sqlDA); return SQLCODE; }
 
     //Step 4: Calculate memory...
     long longmemsize =0;
@@ -3571,7 +3575,7 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
     if (SQLCODE)
     {
         iErrCode = SQLCODE;
-        free(loc_sqlDA);
+        free_da(loc_sqlDA);
         return iErrCode;
     }
 
@@ -3580,7 +3584,7 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
     if (SQLCODE)
     {
         iErrCode = SQLCODE;
-        free(loc_sqlDA);
+        free_da(loc_sqlDA);
         return iErrCode;
     }
 
@@ -3589,7 +3593,7 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
     if (SQLCODE)
     {
         iErrCode = SQLCODE;
-        free(loc_sqlDA);
+        free_da(loc_sqlDA);
         return iErrCode;
     }
     lenptr = (long *)GETSQLDALENPTR(loc_sqlDA, idx);
@@ -3749,12 +3753,13 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
     strcpy(sqlGetBlob, cmd);
     EXEC SQL PREPARE stmt4 FROM :sqlGetBlob;
     iErrCode = SQLCODE;
-    if (SQLCODE) return (GString(SQLCODE)+": "+sqlError());
+    if (SQLCODE) { free(sqlDA); return (GString(SQLCODE)+": "+sqlError()); }
+
 
     //Step 3: Describe the statement into the sqlDA
     EXEC SQL DESCRIBE stmt4 INTO :*sqlDA;
     iErrCode = SQLCODE;
-    if (SQLCODE) return (GString(SQLCODE)+": "+sqlError());
+    if (SQLCODE) { free(sqlDA); return (GString(SQLCODE)+": "+sqlError()); }
 
     //Step 4: Calculate memory...
     long longmemsize =0;
@@ -3784,7 +3789,7 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
     iErrCode = SQLCODE;
     if (SQLCODE)
     {
-        free(sqlDA);
+        free_da(sqlDA);
         return (GString(SQLCODE)+": "+sqlError());
     }
 
@@ -3792,13 +3797,14 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
     iErrCode = SQLCODE;
     if (SQLCODE)
     {
-        free(sqlDA);
+        free_da(sqlDA);
         return (GString(SQLCODE)+": "+sqlError());
     }
 
     EXEC SQL FETCH blobCRS4 USING DESCRIPTOR :*sqlDA;
     iErrCode = SQLCODE;
-    if (SQLCODE) return (GString(SQLCODE)+": "+sqlError());
+    if (SQLCODE) { free_da(sqlDA); return (GString(SQLCODE)+": "+sqlError()); }
+
     lenptr = (long *)GETSQLDALENPTR(sqlDA, idx);
 
     if (lenptr == NULL)
@@ -3815,10 +3821,10 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
 
     EXEC SQL CLOSE blobCRS4;
     iErrCode = SQLCODE;
-    if (SQLCODE) return (GString(SQLCODE)+": "+sqlError());
+    if (SQLCODE) { free_da(sqlDA); return (GString(SQLCODE)+": "+sqlError()); }
     tm("retrieveBlob: Done. erc: "+GString(erc)+", sqlcode: "+GString(SQLCODE));
     *outSize = length;
-    free(sqlDA);
+    free_da(sqlDA);
     return "";
 }
 
@@ -4093,6 +4099,7 @@ int dsqlobj::execByDescriptor( GString cmd, GSeq <GString> *dataSeq )
         {
             numData = new int(dataSeq->elementAtPosition(i).asInt());
             pSqlda->sqlvar[i-1].sqldata = (char*) numData;
+            delete numData;
         }
         else
         {
@@ -4114,7 +4121,16 @@ int dsqlobj::execByDescriptor( GString cmd, GSeq <GString> *dataSeq )
     iErrCode = SQLCODE;
 
     EXEC SQL COMMIT;
-    if( data ) delete [] data;
+    
+    /* free all sqldata allocations from the loop */
+    for( unsigned long i=1; i <= (unsigned long)markers; ++i )
+    {
+        if( isNumType(i) )
+            delete (int*)pSqlda->sqlvar[i-1].sqldata;
+        else
+            delete[] pSqlda->sqlvar[i-1].sqldata;
+    }
+	
     /* memory allocated -- free */
     free(pSqlda);
 
@@ -4901,14 +4917,27 @@ int dsqlobj::exportAsTxt(int mode, GString sqlCmd, GString table, GString outFil
 
 GString dsqlobj::tabSchema(GString table)
 {
-    if( table.occurrencesOf(".") == 1 ) return table.subString(1, table.indexOf('.')-1).strip("\"");
-    return "";
+    return GStuff::tabSchema(table).strip("\"");
 }
+
 GString dsqlobj::tabName(GString table)
 {
-    if( table.occurrencesOf(".") == 1 ) return table.subString(table.indexOf('.')+1, table.length()).strip().strip("\"");
+    return GStuff::tabName(table).strip("\"");
+}
+
+GString dsqlobj::context(GString table)
+{
+    PMF_UNUSED(table);
     return "";
 }
+
+GString dsqlobj::serverVersion( )
+{
+    this->initAll("SELECT service_level, fixpack_num FROM TABLE (sysproc.env_get_inst_info())");
+    if( this->numberOfRows() > 0 ) return this->rowElement(1,1).strip("'")+", FP: "+this->rowElement(1,2).strip("'");
+    return "<Failed to get version>";
+}
+
 
 dsqlobj::RowData::~RowData()
 {

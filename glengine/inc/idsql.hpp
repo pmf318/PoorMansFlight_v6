@@ -372,6 +372,10 @@ static GString _DBTEMPLATE    = "DbTemplate";
     virtual GString allPurposeFunction(GKeyVal * pKeyVal) = 0;
     virtual void getAvailableEncodings(GSeq <GString> *encSeq) = 0;
     virtual GString reconnect(CON_SET *pCS) = 0;
+    virtual GString tabSchema(GString table) = 0;
+    virtual GString tabName(GString table) = 0;
+    virtual GString context(GString table) = 0;
+    virtual GString serverVersion() = 0;
 };
 
 #endif

@@ -140,6 +140,7 @@ private:
 	QAction *m_actCountAllRows;
     QAction *m_actConvertGuid;
     QAction *m_actAutoLoadTable;
+    QAction *m_actExpandClobData;
     QAction *m_actReadUncommitted;
     QAction *m_actHideSysTabs;
     QAction *m_actUseEscKey;

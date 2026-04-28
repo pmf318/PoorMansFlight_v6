@@ -872,6 +872,46 @@ int GStuff::runSystemCmd(GString cmd, GString &res, GString &err)
     return 0;
 }
 
+GString GStuff::tabName(GString table, bool hasContext)
+{
+    GSeq <GString> dataSeq;
+    if( !hasContext && splitTableName(table, &dataSeq) > 1 ) return dataSeq.elementAtPosition(2);
+    else if( hasContext && splitTableName(table, &dataSeq) > 2 ) return dataSeq.elementAtPosition(3);
+    return "";
+}
+GString GStuff::tabSchema(GString table, bool hasContext)
+{
+    GSeq <GString> dataSeq;
+    if( !hasContext && splitTableName(table, &dataSeq) > 0 ) return dataSeq.elementAtPosition(1);
+    else if( hasContext && splitTableName(table, &dataSeq) > 1 ) return dataSeq.elementAtPosition(2);
+    return "";
+}
+
+GString GStuff::tabContext(GString table)
+{
+    GSeq <GString> dataSeq;
+    if( splitTableName(table, &dataSeq) > 0 ) return dataSeq.elementAtPosition(1);
+    return "";
+}
+
+int GStuff::splitTableName(GString table, GSeq <GString> *dataSeq)
+{
+    if( !table.length() ) return -1;
+    table = table.strip();
+    GString part;
+    while( table.occurrencesOf("."))
+    {
+        if( table[1] == '\"') part = table.subString(1, table.indexOf("\"", 2));
+        else part = table.subString(1, table.indexOf(".")-1 );
+        dataSeq->add(part);
+        table = table.subString(dataSeq->lastElement().length()+1, table.length()).strip();
+        table = table.stripLeading('.');
+    }
+    if( table.length()) dataSeq->add(table);
+    return dataSeq->numberOfElements();
+}
+
+
 /***
 GString stdStuff::getTxt(GString definer)
 {
