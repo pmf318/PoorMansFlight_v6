@@ -7,7 +7,7 @@
 #include <idsql.hpp>
 #include "gseq.hpp"
 #include "gxml.hpp"
-
+#include "gstuff.hpp"
 #include <sys/stat.h>
 #include <string.h>
 #include <stdio.h>
@@ -33,6 +33,9 @@ void readWriteMultiLob();
 void newDB2Export();
 void newDB2Import();
 int fileSize(GString fileName);
+void getTableNames(GString tableName, bool hasContext = false);
+void testTableNames();
+int splitName(GString table, GSeq<GString>* dataSeq);
 
 
 int main(int argc, char** ppArgv)
@@ -40,7 +43,7 @@ int main(int argc, char** ppArgv)
     GXml aXml;
     aXml.readFromFile("test.xml");
 
-
+    testTableNames();
     deb("Testing DB2 plugin...");
     GDebug* _pGDeb = GDebug::getGDebug(0);
 #ifdef MAKE_VC
@@ -83,6 +86,7 @@ int main(int argc, char** ppArgv)
 
 void runTests()
 {
+    testTableNames();
     newDB2Export();
     newDB2Import();
 
@@ -275,6 +279,78 @@ int fileSize(GString fileName)
     struct stat st;
     if (stat(fileName, &st) == 0) return st.st_size;
     return -1;
+}
+
+void testTableNames()
+{
+    getTableNames("schema.table", true);
+    getTableNames("\"schema\".table");
+    getTableNames("\"schema\".\"table\"");
+    getTableNames("schema.\"table\"");
+
+    getTableNames("\"dot.schema\".table");
+    getTableNames("\"dot.schema\".\"table\"");
+    getTableNames("dot.schema.\"table\"");
+
+    getTableNames("\"schema\".dot.table");
+    getTableNames("\"schema\".\"dot.table\"");
+    getTableNames("schema.\"dot.table\"");
+
+    getTableNames("context.schema.table", true);
+    getTableNames("\"context\".schema.table", true);
+    getTableNames("context.\"schema\".table", true);
+    getTableNames("context.schema.\"table\"", true);
+    getTableNames("context.\"schema.table\"", true);
+    getTableNames("context.schema.table", true);
+
+    getTableNames("context.dot.schema.table", true);
+    getTableNames("\"context.dot\".\"schema\".\"table\"", true);
+    getTableNames("\"context\".dot.\"schema\".\"table\"", true);
+    getTableNames("\"context\".\"dot.schema\".\"table\"", true);
+    getTableNames("\"context\".\"dot\".\"schema.table\"", true);
+
+}
+
+void getTableNames(GString tableName, bool hasContext)
+{
+    GSeq <GString> dataSeq;
+    GString msg = "Table: "+tableName+"-> ";
+    splitName(tableName, &dataSeq);
+    for (int i = 1;  i<= dataSeq.numberOfElements(); ++i )
+    {
+        msg += "Elmt("+GString(i)+"): "+dataSeq.elementAtPosition(i)+" - ";
+    }
+    msg = msg.strip().stripTrailing("-");
+    deb(msg);
+    return;
+
+    GString context;
+    GString schema = GStuff::tabSchema(tableName, hasContext);
+    GString table = GStuff::tabName(tableName, hasContext);
+    if( !hasContext) deb("getTableNames: IN: "+tableName+"-> SCH: "+schema+", TAB: "+table);
+    else
+    {
+        context = GStuff::tabContext(tableName);
+        deb("getTableNames: IN: "+tableName+"-> CON: "+context+", SCH: "+schema+", TAB: "+table);
+    }
+}
+
+
+int splitName(GString table, GSeq<GString>* dataSeq)
+{
+    if( !table.length() ) return -1;
+    table = table.strip();
+    GString part;
+    while( table.occurrencesOf("."))
+    {
+        if( table[1] == '\"') part = table.subString(1, table.indexOf("\"", 2));
+        else part = table.subString(1, table.indexOf(".")-1 );
+        dataSeq->add(part);
+        table = table.subString(dataSeq->lastElement().length()+1, table.length()).strip();
+        table = table.stripLeading('.');
+    }
+    if( table.length()) dataSeq->add(table);
+    return dataSeq->numberOfElements();
 }
 
 void deb(GString  msg)

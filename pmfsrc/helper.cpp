@@ -393,7 +393,13 @@ GString Helper::tableName(GString table, ODBCDB type)
         if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
         if( table.occurrencesOf(".") == 2 ) table = table.remove(1, table.indexOf("."));
     }
-    return table.subString(table.indexOf(".")+1, table.length()).strip();
+
+    if( table.occurrencesOf(".") == 1 ) table = table.subString(table.indexOf('.')+1, table.length()).strip();
+    else if( table.occurrencesOf("\"") > 0 && table.occurrencesOf("\"") % 2 == 0 )
+    {
+        table = table.subString(table.indexOf("\"", 2) + 3, table.length()).strip().strip("\"");
+    }
+    return table;
 }
 
 GString Helper::tableContext(GString table, ODBCDB type)
@@ -412,7 +418,12 @@ GString Helper::tableSchema(GString table, ODBCDB type)
         if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
         if( table.occurrencesOf(".") == 2 ) table.remove(1, table.indexOf("."));
     }
-    return table.subString(1, table.indexOf(".")-1);
+    if( table.occurrencesOf(".") == 1 ) table = table.subString(1, table.indexOf('.')-1).strip("\"");
+    else if( table.occurrencesOf("\"") > 0 && table.occurrencesOf("\"") % 2 == 0 )
+    {
+        table = table.subString(1, table.indexOf("\"", 2) ).strip("\"");
+    }
+    return table;
 }
 
 GString Helper::pmfVersion()
@@ -686,6 +697,8 @@ GString Helper::handleGuid(DSQLPlugin *pDSQL,  GString in, int convertGuid)
     //DB2:
     //Seems ok as it is (DB2 <-> DB2)    
     if( in.indexOf('x') == 1 ) return in;
+    in = in.strip().strip("'");
+    if( in.length() == 32 && in.occurrencesOf('-') == 0 ) return "x'"+in+"'";
     in = in.strip().strip("'");
     if( convertGuid ) in = Helper::convertGuid(in);
     return "x'" + in.upperCase() + "'";

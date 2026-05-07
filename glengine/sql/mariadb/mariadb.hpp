@@ -129,9 +129,6 @@ private:
     int     m_iLastSqlCode;
     int writeToFile(GString fileName, char** buf, int len);
     int handleLobsAndXmls(int col, GString * out, int getFullXML, short* isNull);
-    GString tabSchema(GString table);
-    GString tabName(GString table);
-    GString context(GString table);
 
     void createIndexRow(QTableWidget *pWdgt, int row,
                         GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
@@ -300,6 +297,11 @@ public:                              // Public section
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion( );
+
 };
 
 #endif

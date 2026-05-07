@@ -355,7 +355,29 @@ void ExtSQL::createCommands()
 
 GString ExtSQL::validPart(GString txt)
 {
-    if( txt.occurrencesOf("--") > 0 ) txt = txt.subString(1, txt.indexOf("--") - 1);
+    int pos = 0;
+    bool inBlock = false;
+    while( pos < txt.length() )
+    {
+        pos++;
+        if( txt[pos] == '\'')
+        {
+            inBlock = inBlock ? false : true;
+        }
+        if( txt[pos] == '-' && pos < txt.length() && !inBlock )
+        {
+            pos++;
+            if( txt[pos] == '-' )
+            {
+                pos -= 2;
+                break;
+            }
+        }
+    }
+    return txt.subString(1, pos);
+
+
+    //Too easy: if( txt.occurrencesOf("--") > 0 ) txt = txt.subString(1, txt.indexOf("--") - 1);
     return txt;
 }
 

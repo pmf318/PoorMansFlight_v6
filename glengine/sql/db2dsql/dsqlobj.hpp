@@ -188,8 +188,6 @@ private:
     void clearAllSequences();
     long setSqldaToLOB(struct sqlda* sqldaptr, short idx, int lobType);
     int getIdentityColParams(GString table, int *start, int * incr);
-    GString tabSchema(GString table);
-    GString tabName(GString table);
     GString readGraphicData(struct sqlda* sqldaptr, short col, int offset = 0);
     GString readGraphicDataExp(struct sqlda* sqldaptr, short col, int offset);
     GString convertGraphicString(const char* src, int lng);
@@ -386,6 +384,10 @@ public:
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);
+    VCExport GString tabSchema(GString table);
+    VCExport GString tabName(GString table);
+    VCExport GString context(GString table);
+    VCExport GString serverVersion();
     ///
     /////////////////////////// TESTBED ////////////////////////////
     ///

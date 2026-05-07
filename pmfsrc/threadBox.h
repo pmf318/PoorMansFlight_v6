@@ -41,6 +41,7 @@ class ThreadBox : public QDialog
 	 QTimer *m_timer;
      GString m_dbTypeName;
      QLabel * messageLabel;
+	 void deb(GString msg);
 //     void tm(GString message){QMessageBox::information(this, "Process", (char*)message);}
 
   public slots:

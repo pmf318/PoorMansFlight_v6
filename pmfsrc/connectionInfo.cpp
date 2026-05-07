@@ -5,8 +5,6 @@
 
 #include "connectionInfo.h"
 #include "pmfdefines.h"
-#include "gfile.hpp"
-#include "helper.h"
 #include <qlayout.h>
 //Added by qt3to4:
 #include <QVBoxLayout>
@@ -18,7 +16,7 @@
 ConnectionInfo::ConnectionInfo(DSQLPlugin* pDSQL, QWidget *parent )
   :QDialog(parent) //, f("Charter", 48, QFont::Bold)
 {
-    this->resize(250, 200);
+    this->resize(300, 200);
     this->setWindowTitle("Connection info");
 
     m_pDSQL = pDSQL;
@@ -36,8 +34,9 @@ ConnectionInfo::ConnectionInfo(DSQLPlugin* pDSQL, QWidget *parent )
 
     CON_SET curSet;
     pDSQL->currentConnectionValues(&curSet);
+    GString dbVer = pDSQL->serverVersion();
 
-    QLineEdit * pTypeLE, *pDBLE, *pHostLE, *pPortLE, *pUserLE;
+    QLineEdit * pTypeLE, *pDBLE, *pHostLE, *pPortLE, *pUserLE, *pDbVerLE;
     pTypeLE = new QLineEdit(curSet.Type, this);
     pTypeLE->setReadOnly(true);
 //    pTypeLE->setDisabled(true);
@@ -54,6 +53,11 @@ ConnectionInfo::ConnectionInfo(DSQLPlugin* pDSQL, QWidget *parent )
     pUserLE->setReadOnly(true);
     //pUserLE->setDisabled(true);
 
+    pDbVerLE = new QLineEdit(dbVer, this);
+    pDbVerLE->setReadOnly(true);
+
+    grid->setColumnStretch(0, 0);
+    grid->setColumnStretch(1, 100);
 
     grid->addWidget(new QLabel("Type: ", this), 0, 0);
     grid->addWidget(pTypeLE, 0, 1, 1, 2);
@@ -70,13 +74,15 @@ ConnectionInfo::ConnectionInfo(DSQLPlugin* pDSQL, QWidget *parent )
     grid->addWidget(new QLabel("User: ", this), 4, 0);
     grid->addWidget(pUserLE, 4, 1, 1, 2);
 
+    grid->addWidget(new QLabel("DBVer: ", this), 5, 0);
+    grid->addWidget(pDbVerLE, 5, 1, 1, 2);
 
     QHBoxLayout *buttonLayout = new QHBoxLayout;
     QWidget * buttonWdiget = new QWidget();
     buttonWdiget->setLayout(buttonLayout);
     buttonLayout->addWidget(ok);
 
-    grid->addWidget(buttonWdiget, 5, 1, 1, 1);
+    grid->addWidget(buttonWdiget, 6, 1, 1, 1);
 
 }
 

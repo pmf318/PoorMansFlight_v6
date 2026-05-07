@@ -48,6 +48,7 @@
 #include <string.h>
 #include <gstring.hpp>
 #include <gseq.hpp>
+#include <gdebug.hpp>
 
 #define GF_NOCREATE 1
 #define GF_OVERWRITE 2
@@ -65,14 +66,14 @@ private:
    int init;
    GSeq <GString> m_seqLines;
    void tm(GString  message);
-   int m_iDebug;
+   GDebug * m_pGDeb;
    int seqToFile(GSeq <GString> * aSeq, GString mode);
-   int fillSeq(FILE *f);
+   int fillSeq(GString fName);
 
 public:
    VCExport   GString version();
-   VCExport   GFile(int debugMode = 0);
-   VCExport   GFile(GString fileName, int action = GF_NOCREATE, int debugMode = 0);
+   VCExport   GFile(GDebug * m_pGDeb = NULL);
+   VCExport   GFile(GString fileName, int action = GF_NOCREATE, GDebug * m_pGDeb = NULL);
    VCExport   ~GFile();
    VCExport   int readFile(GString fileName);
 
@@ -94,6 +95,7 @@ public:
    VCExport   int nextLineCrs();
    VCExport   GString lineAtCrs();
    VCExport   int addLineForOS(GString line);
+   VCExport   static int fileExists(GString file);
 
 };
 #endif

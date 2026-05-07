@@ -192,7 +192,7 @@ LoginBox::LoginBox( GDebug *pGDeb, QWidget* parent ): QDialog(parent)
     initBox();
     resize( 270, 180 );
     QWidget * host = parent; //this->parentWidget();
-    QRect hostRect = host->geometry();
+    //QRect hostRect = host->geometry();
     //this->move(hostRect.center() - this->rect().center());
 }
 
@@ -785,6 +785,7 @@ void LoginBox::fillDbNameCB(GString host)
     gkv.readFromFile(lastConnDataSettings());
     GString lastDB = gkv.getValForKey(GString(dbTypeCB->currentText())+GString(hostNameCB->currentText()));
     int pos = dbNameCB->findText(lastDB);
+    deb("fillDbNameCB, lastDB: "+lastDB+", pos in CB: "+GString(pos));
     if( pos != -1 && lastDB.length() )
     {
         dbNameCB->setCurrentIndex(pos);
@@ -1063,7 +1064,7 @@ GString LoginBox::DBType()
 
 GString LoginBox::DBName()
 {
-    if( GString(dbTypeCB->currentText()) == _MARIADB) return hostName;
+    //if( GString(dbTypeCB->currentText()) == _MARIADB) return hostName;
 	return dbName;
 }
 GString LoginBox::UserName()
@@ -1191,8 +1192,8 @@ int LoginBox::bindAndConnect(DSQLPlugin *pDSQL, GString db, GString uid, GString
  *******************************/
 GString LoginBox::checkBindFile(GString bndFile)
 {
-    GFile gf(bndFile, GF_READONLY);
-    if( gf.initOK() ) return bndFile;
+    if( GFile::fileExists(bndFile)) return bndFile;
+
      QString newName = "";
      msg("Could not find file '"+bndFile+"'\nThis file is needed for BINDing PMF to your database.\n"
         "Please enter the file's position in the following dialog.\n\n"

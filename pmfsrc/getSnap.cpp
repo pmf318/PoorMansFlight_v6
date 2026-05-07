@@ -419,6 +419,12 @@ void GetSnap::fillListViewFromAPI(DBAPIPlugin *pAPI, GString dynSqlFilter)
         }
         rows++;
     }
+    for(int i = 0; i < (int)pAPI->getRowDataCount(); ++i)
+    {	
+        mainLV->resizeColumnToContents (i);
+        //mainLV->horizontalHeaderItem(i)->
+        if( mainLV->columnWidth(i) > 500 )  mainLV->setColumnWidth(i, 500);
+	}
     mainLV->setSortingEnabled(true);
     mainLV->setUpdatesEnabled(true);
     Helper::setVHeader(mainLV);

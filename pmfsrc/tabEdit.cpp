@@ -2072,6 +2072,9 @@ void TabEdit::initDSQL(long maxRows)
     deb(__FUNCTION__, "start, set readUncommitted: "+GString(isChecked(_READUNCOMMITTED)));
     m_pMainDSQL->setReadUncommitted(isChecked(_READUNCOMMITTED));
     m_pMainDSQL->setCharForBit(m_pPMF->charForBit());
+
+    m_pMainDSQL->setCLOBReader(isChecked(_EXPANDCLOBDATA));
+
     //m_pMainDSQL->setCLOBReader(1);
     int useStaticData = 0;
     if( m_iUseThread && useStaticData)
@@ -2088,6 +2091,7 @@ void TabEdit::initDSQL(long maxRows)
     {
         deb(__FUNCTION__, "initialising...");
         m_gstrSqlErr = m_pMainDSQL->initAll(m_gstrSQLCMD, maxRows);
+        m_pMainDSQL->setCLOBReader(0);
         printf("m_gstrSQLCMD: \n", (char*) m_gstrSQLCMD);
         deb(__FUNCTION__, "initialised, err: "+m_gstrSqlErr);
     }
@@ -2579,8 +2583,7 @@ int TabEdit::setLOBMarkers(QTableWidgetItem* pItem, GSeq <GString> *fileNameSeq,
         val = setLOBMarker(pItem, setQuestionMark);
         if( val.length() && val != "?" )
         {
-            GFile f(val);
-            if( f.initOK() ) fileNameSeq->add(val);
+            if( GFile::fileExists(val )) fileNameSeq->add(val);
             else
             {   msg("Cannot access file "+val+"\n\nin column '"+m_pMainDSQL->hostVariable(i)+"'");
                 return 1;
@@ -2756,8 +2759,7 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
 
         if( someLobFile.length() )
         {
-            GFile f(someLobFile);
-            if( !f.initOK() ) return "Cannot access file "+someLobFile+" for column '"+col+"'";
+            if( !GFile::fileExists(someLobFile )) return "Cannot access file "+someLobFile+" for column '"+col+"'";
             params++;
             newVal = "?";
             lobFileSeq.add(someLobFile);
@@ -4159,6 +4161,7 @@ GString TabEdit::currentContext()
 *****************************************************/
 GString TabEdit::currentTable(int wrapped)
 {
+    wrapped = 1;
     if( !schemaCB || !tableCB ) return "";
 
     if( schemaCB->currentIndex() <= 0 || tableCB->currentIndex() <= 0 ) return "";
@@ -4294,26 +4297,32 @@ void TabEdit::setHistButtons()
 **************************************************************************************/
 void TabEdit::setCurrentTable(GString table)
 {
+    GString schema = m_pMainDSQL->tabSchema(table).strip("\"");
+    GString name = m_pMainDSQL->tabName(table).strip("\"");
+    GString context = m_pMainDSQL->context(table).strip("\"");
 
     int pos;
-    while( table.occurrencesOf("\"")) table = table.remove(table.indexOf("\""),1);
-    if( contextCB && table.occurrencesOf('.') == 2 )
+    //while( table.occurrencesOf("\"")) table = table.remove(table.indexOf("\""),1);
+    //if( contextCB && table.occurrencesOf('.') == 2 )
+    if( contextCB && context.length() )
     {
-        pos = findInComboBox(contextCB,table.subString(1, table.indexOf(".")-1));
+        pos = findInComboBox(contextCB, context);
         if( pos >= 0 )
         {
             contextCB->setCurrentIndex(pos);
             contextSelected(pos);
         }
-        table.remove(1, table.indexOf('.'));
+        //table.remove(1, table.indexOf('.'));
     }
-    pos = findInComboBox(schemaCB,table.subString(1, table.indexOf(".")-1));
+    //pos = findInComboBox(schemaCB, table.subString(1, table.indexOf(".")-1));
+    pos = findInComboBox(schemaCB, schema);
     if( pos >= 0 )
     {
         schemaCB->setCurrentIndex(pos);
         schemaSelected(pos);
     }
-    pos = findInComboBox(tableCB,table.subString(table.indexOf(".")+1, table.length()).strip());
+    //pos = findInComboBox(tableCB,table.subString(table.indexOf(".")+1, table.length()).strip());
+    pos = findInComboBox(tableCB, name);
     if( pos >= 0 )
     {
         tableCB->setCurrentIndex(pos);
@@ -5177,7 +5186,7 @@ GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq 
     deb(__FUNCTION__, "have UNQ cols.");
     int row = pItem->row(), colNr;
     GString val, col;
-    GString cmd = " WHERE ";
+    GString cmd = "";
 
     int rowNr = GString( mainWdgt->item(pItem->row(), 0 )->text()).asInt();
 
@@ -5201,7 +5210,7 @@ GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq 
         else cmd += col + "=" + val +" AND ";
     }
     cmd = cmd.stripTrailing(" AND ");
-    //msg(cmd);
+    if( cmd.length() ) cmd = " WHERE "+cmd;
     deb(__FUNCTION__, "end. cmd: "+cmd);
     return cmd;
 }
@@ -5915,8 +5924,8 @@ void TabEdit::fillGeneratedColSeq(GString table)
 {
     m_seqGenerated.removeAll();
     if( !table.length() || table.occurrencesOf('.') == 0 ) return;
-    GString schema = table.subString(1, table.indexOf('.')-1);
-    GString name   = table.subString(table.indexOf('.')+1, table.length()).strip();
+    GString schema = m_pMainDSQL->tabSchema(table);
+    GString name   = m_pMainDSQL->tabName(table);
     GString cmd = "select  identity, generated from syscat.columns where tabschema = '"+schema+"' and tabname ='"+name+"' order by colno";
 
     DSQLPlugin * pDSQL = new DSQLPlugin(*m_pMainDSQL);

@@ -1814,29 +1814,32 @@ int odbcDSQL::getUniqueCols(GString table, GSeq <GString> * colSeq)
     return 0;
 }
 
+GString odbcDSQL::tabSchema(GString table)
+{
+    return GStuff::tabSchema(table, true).strip("\"");
+}
+
 GString odbcDSQL::tabName(GString table)
 {
-    table = table.removeAll('\"');
-    deb("odbcDSQL::tabName: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table = table.remove(1, table.indexOf("."));
-    return table.subString(table.indexOf(".")+1, table.length()).strip();
+    return GStuff::tabName(table, true).strip("\"");
 }
 GString odbcDSQL::context(GString table)
 {
-    table.removeAll('\"');
-    deb("odbcDSQL::context for "+table);
-    if( table.occurrencesOf(".") != 2 ) return "";
-    return table.subString(1, table.indexOf(".")-1);
+    return GStuff::tabContext(table).strip("\"");
 }
 
-GString odbcDSQL::tabSchema(GString table)
+GString odbcDSQL::serverVersion( )
 {
-    table.removeAll('\"');
-    deb("odbcDSQL::tabSchema: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table.remove(1, table.indexOf("."));
-    return table.subString(1, table.indexOf(".")-1);
+    this->initAll("Select @@version");
+    if( this->numberOfRows() > 0 )
+    {
+        GString ver = this->rowElement(1,1).strip("'");
+        if( ver.occurrencesOf('\n') ) ver = ver.subString(1, ver.indexOf('\n')-1);
+        if( ver.occurrencesOf('-') ) ver = ver.subString(1, ver.indexOf('-')-1);
+        if( ver.occurrencesOf("Microsoft") ) ver = ver.subString(ver.indexOf("Microsoft")+9, ver.length()).strip();
+        return ver;
+    }
+    return "<Failed to get version>";
 }
 
 void odbcDSQL::createXMLCastString(GString &xmlData)

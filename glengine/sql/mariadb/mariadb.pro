@@ -82,7 +82,7 @@ unix{
     LIBS+= ../../lib/libglengineQT.a
     # "echo $(mysql_config --libs)" yields "mariadb" on Mageia7 and "mariadbclient" on Debian
     #LIBS+=-L/usr/lib/x86_64-linux-gnu $(mysql_config --libs) -lpthread -lz -lm -ldl
-    LIBS+=-L/usr/lib/x86_64-linux-gnu $$system(mysql_config --libs)
+    LIBS+=-L/usr/lib/x86_64-linux-gnu $$system(mysql_config --libs) 
     #LIBS+=-L/usr/lib/x86_64-linux-gnu -lmariadbclient -lpthread -lz -lm -ldl
 
 }

@@ -89,8 +89,8 @@ ReorgAll::ReorgAll( DSQLPlugin* pDSQL, QWidget *parent, GString tableName, int h
 	m_mainWdgt = new QTabWidget(this);
 
 	iFullTabName = tableName;
-    iTabName   = tableName.subString(tableName.indexOf('.')+1, tableName.length() ).strip().strip("\"");
-    iTabSchema = tableName.subString(1, tableName.indexOf('.')-1 ).strip().strip("\"");
+    iTabName   = m_pDSQL->tabName(tableName);
+    iTabSchema =  m_pDSQL->tabSchema(tableName);
 
     this->resize(900, 480);
 	///this->setOKButton("Exit");
@@ -618,8 +618,9 @@ GString ReorgAll::formatColumnsInStmt(GString cols, OptionsTab *pOptTab)
 GString ReorgAll::tableSpace(GString tableName)
 {
     if( m_pDSQL->getDBType() != DB2ODBC && m_pDSQL->getDBType() != DB2 ) return "";
-    GString schema = tableName.subString(1, tableName.indexOf(".")-1).strip("\"");
-    GString table  = tableName.subString(tableName.indexOf(".")+1, tableName.length()).strip().strip("\"");
+
+    GString schema = m_pDSQL->tabSchema(tableName);
+    GString table  = m_pDSQL->tabName(tableName);
     GString err = m_pDSQL->initAll("Select TBSPACE from SYSCAT.TABLES where tabschema='"+schema+"' and tabname='"+table+"'");
     if( err.length() ) return "";
     return m_pDSQL->rowElement(1,1).strip("'");
@@ -1504,10 +1505,14 @@ void ReorgAll:: delClicked()
         {
             indexName = ""+GString(indexLV->item(pos, 2)->text()).strip("'");
             pItem = indexLV->item(pos, 4);
+            GString createStmt = indexLV->item(pos, 10)->text();
             if( pItem == NULL ) return;
             indexSchema = GString(indexLV->item(pos,1)->text());
             //if( GString(pItem->text()).occurrencesOf("PRIMARY") > 0 ) cmd = "alter table "+formTabName()+" drop constraint \""+indexSchema+"\".\""+indexName+"\""; //Primary Key
             if( GString(pItem->text()).occurrencesOf("PRIMARY") > 0 ) cmd = "alter table "+formTabName()+" drop constraint \""+indexName+"\""; //Primary Key
+            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 && createStmt.upperCase().occurrencesOf("CONSTRAINT") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
+            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 ) cmd = "drop  index \""+indexSchema+"\"."+indexName;
+            else if (GString(pItem->text()).occurrencesOf("FOREIGN") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
             else cmd = "drop index \""+indexSchema+"\".\""+indexName+"\""; //"Ordinary" Index
         }
 		else
@@ -1516,6 +1521,7 @@ void ReorgAll:: delClicked()
 			pItem = indexLV->item(pos, 3);
             if( pItem == NULL ) return;
             if( GString(pItem->text()).occurrencesOf("Primary") > 0 ) cmd = "alter table "+formTabName()+" drop constraint "+indexName; //Primary Key
+            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
             else cmd = "drop index "+indexName+" on "+iFullTabName; //"Ordinary" Index
 		}
 		if( QMessageBox::question(this, "PMF", "Drop index "+indexName+"?", "Yes", "No", 0, 1) != 0 ) continue;
@@ -1733,18 +1739,16 @@ void ReorgAll::startReorg()
 void ReorgAll::reclaimSpace()
 {
     reorgRunstatsErr = "Done.";
-    GString table = formTabName().removeAll('\"');
-    table = table.subString(table.indexOf('.')+1, table.length()).strip();
-    deb("reclaiming for table "+table);
-    if( table.length() < 1 ) return;
+    deb("reclaiming for table "+iTabName);
+    if( iTabName.length() < 1 ) return;
     DSQLPlugin * pDSQL = new DSQLPlugin(*m_pDSQL);
-    GString cmd = "select TBSPACE from SYSCAT.TABLES where tabschema = '"+iTabSchema+"' and tabname='"+table+"'";
+    GString cmd = "select TBSPACE from SYSCAT.TABLES where tabschema = '"+iTabSchema+"' and tabname='"+iTabName+"'";
     reorgRunstatsErr = pDSQL->initAll(cmd);
     GString tabSpace = pDSQL->rowElement(1,1).strip("\'");
     deb("reclaiming, tabSpace: "+tabSpace);
     if( reorgRunstatsErr.length())
     {
-        reorgRunstatsErr = "No tablespace found for "+table+", SQlError: "+reorgRunstatsErr;
+        reorgRunstatsErr = "No tablespace found for "+iTabName+", SQlError: "+reorgRunstatsErr;
         return;
     }
     deb("reclaiming, calling reorg...");
@@ -2217,15 +2221,13 @@ void ReorgAll::fillColLV()
 void ReorgAll::saveChanges()
 {
     GString orgVal, newVal, cmd, err, tabName;
-    int index;
     DSQLPlugin *pDSQL = new DSQLPlugin(*m_pDSQL);
 
     PmfTable pmfTable(m_pDSQL, iFullTabName);
 
-    pDSQL->setDatabaseContext(iFullTabName.subString(1, iFullTabName.indexOf(".")-1).strip("\"").strip("\'"));
+    pDSQL->setDatabaseContext(pDSQL->context(iFullTabName));
     for( int i = 0; i < dropLV->rowCount(); ++i )
     {
-        index = GString(dropLV->item(i, 0)->text()).asInt();
         orgVal = pmfTable.column(i+1)->colName();
         newVal = GString(dropLV->item(i, 1)->text());
         if( orgVal != newVal)

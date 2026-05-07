@@ -11,7 +11,9 @@ class PmfTable
 private:
     int init();
 
+    GString m_fullTableName;
     GString m_tableName;
+    GString m_tableSchema;
     DSQLPlugin* m_pDSQL;
     GSeq<PmfColumn*> m_colSeq;
     GSeq<GString> m_unqColNameSeq;
@@ -26,7 +28,8 @@ private:
     GString m_createStatement;
 
 public:
-    PmfTable(DSQLPlugin* pDSQL, GString tabName);
+    PmfTable(DSQLPlugin* pDSQL, GString fullTableName);
+    PmfTable(DSQLPlugin* pDSQL, GString tableSchema, GString tableName);
     ~PmfTable();
     int reInit();
 

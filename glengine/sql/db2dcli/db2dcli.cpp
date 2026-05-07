@@ -2660,7 +2660,7 @@ int db2dcli::handleLobsAndXmls(int col, GString * out, int getFullXML, short* is
         *isNull = 1;
     }
     else if( lobSeq.elementAtPosition(col) == 1 ) *out = "@DSQL@BLOB";
-    else if( lobSeq.elementAtPosition(col) == 2 ) *out = "@DSQL@CLOB";
+    else if( lobSeq.elementAtPosition(col) == 2 && !m_iReadCLOBs) *out = "@DSQL@CLOB";
     else if( lobSeq.elementAtPosition(col) == 3 ) *out = "@DSQL@DBCLOB";
     else
     {
@@ -2674,14 +2674,28 @@ int db2dcli::handleLobsAndXmls(int col, GString * out, int getFullXML, short* is
 
 GString db2dcli::tabSchema(GString table)
 {
-    if( table.occurrencesOf(".") == 1 ) return table.subString(1, table.indexOf('.')-1).strip("\"");
-    return "";
+    return GStuff::tabSchema(table).strip("\"");
 }
+
 GString db2dcli::tabName(GString table)
 {
-    if( table.occurrencesOf(".") == 1 ) return table.subString(table.indexOf('.')+1, table.length()).strip().strip("\"");
+    return GStuff::tabName(table).strip("\"");
+}
+
+GString db2dcli::context(GString table)
+{
+    PMF_UNUSED(table);
     return "";
 }
+
+GString db2dcli::serverVersion( )
+{
+    this->initAll("SELECT service_level, fixpack_num FROM TABLE (sysproc.env_get_inst_info())");
+    if( this->numberOfRows() > 0 ) return this->rowElement(1,1).strip("'")+", FP: "+this->rowElement(1,2).strip("'");
+    return "<Failed to get version>";
+}
+
+
 GString db2dcli::getDdlForView(GString tableName)
 {
     GString cmd = "SELECT TEXT FROM SYSCAT.VIEWS WHERE VIEWSCHEMA='"+this->tabSchema(tableName)+"' AND ";

@@ -14,6 +14,7 @@
 #include <gthread.hpp>
 #include "threadBox.h"
 #include "pmfSchemaCB.h"
+#include "gfile.hpp"
 #include <qfiledialog.h>
 #include <qstring.h>
 #include <qfile.h>
@@ -34,6 +35,17 @@
 
 static GString ERR_COL_NUMBER = "Number of columns does not match data";
 
+typedef struct {
+    GString fileIn;
+    PmfTable* pmfTable;
+    int commitCount;
+    GString delim;
+    int byteaAsFile;
+    int xmlAsFile;
+    int header;
+} IMPORT_PARAMS;
+
+
 enum IMPORT_TYPE
 {
     IMP_FILE_IXF,
@@ -46,11 +58,28 @@ class ImportBox : public QDialog
 {
     class ImportThread : public GThread
     {
+
     public:
         virtual void run();
         void setOwner( ImportBox * aImport ) { myImport = aImport; }
+        void setArgs(IMPORT_PARAMS * pParams){ _pParams = pParams; }
+        void setArgs(GFile *fIn, PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header)
+        {
+            _fIn = fIn; _pmfTable = pmfTable; _commitCount = commitCount; _delim = delim; byteaAsFile = byteaAsFile, _xmlAsFile = xmlAsFile; _header = header;
+        }
+        IMPORT_PARAMS * getParams(){ return _pParams; }
+
+
     private:
+        IMPORT_PARAMS *_pParams;
         ImportBox * myImport;
+        GFile *_fIn;
+        PmfTable* _pmfTable;
+        int _commitCount;
+        GString _delim;
+        int _byteaAsFile;
+        int _xmlAsFile;
+        int _header;
     };
 
 
@@ -66,6 +95,7 @@ public:
     void startDB2Import();
     void startDB2CsvImport();
     void startPGSQLImport();
+    void startCsvImport();
     void setImportTypeFromFileType(GString file);
     GString setFilesToImport(GSeq<GString> fileSeq);
     void setGDebug(GDebug * pGDeb){ m_pGDeb = pGDeb; }
@@ -119,6 +149,8 @@ private:
     int loadFileIntoBuf(GString fileName, char* fileBuf, int *size);
     int loadFileIntoBuf(GString fileName, GString* data);
     int runCsvChecks(PmfTable * pmfTable, GString line, GString delim);
+    void runSqlInserts(GFile *fIn, PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header);
+    void runSqlInserts();
     void deb(GString fnName, GString txt);
 
     GString iSchema;

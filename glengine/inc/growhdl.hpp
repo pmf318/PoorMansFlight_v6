@@ -3,7 +3,7 @@
 //  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt
 //
 
-#ifndef _GROWHDL
+#ifndef _GROWHDL_
 #define _GROWHDL_
 
 #ifdef  __IBMCPP__

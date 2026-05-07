@@ -167,7 +167,7 @@ postgres* postgres::clone() const
 postgres::~postgres()
 {
     deb("Dtor start, current count: "+GString(m_postgresobjCounter));
-    disconnect();
+    disconnectInternal();
 
     m_postgresobjCounter--;
     //m_IDSQCounter--;
@@ -247,7 +247,7 @@ GString postgres::connectInternal(CON_SET * pCs)
 
     if (PQstatus(m_pgConn) != CONNECTION_OK)
     {
-        m_strLastError = reconnect(pCs);
+        m_strLastError = reconnectInternal(pCs);
         deb("::connect (ConnSet), tried reconnect, got err: "+m_strLastError);
     }
     if (PQstatus(m_pgConn) != CONNECTION_OK)
@@ -261,8 +261,7 @@ GString postgres::connectInternal(CON_SET * pCs)
     }
     else m_postgresConnectionCounter++;
     printf("ConnCount: %i\n", m_postgresConnectionCounter);
-    this->setEncoding(m_strEncoding);
-
+    if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
     return "";
 }
 
@@ -285,8 +284,12 @@ GString postgres::createConnectionString(CON_SET * pCs)
     return out;
 }
 
-
 GString postgres::reconnect(CON_SET *pCS)
+{
+    return reconnectInternal(pCS);
+}
+
+GString postgres::reconnectInternal(CON_SET *pCS)
 {
     deb("reconnecting and closing...check connn...");
     if( m_pgConn == NULL )
@@ -313,7 +316,7 @@ GString postgres::reconnect(CON_SET *pCS)
     {
         deb("::reconnect OK");
         printf("ConnCount: %i\n", m_postgresConnectionCounter);
-        this->setEncoding(m_strEncoding);
+        if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
         return "";
     }
     //Try again with pwdCMD
@@ -329,7 +332,7 @@ GString postgres::reconnect(CON_SET *pCS)
         {
             deb("::reconnect OK");
             printf("ConnCount: %i\n", m_postgresConnectionCounter);
-            this->setEncoding(m_strEncoding);
+            if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
             return "";
         }
         else return this->sqlErrInternal();
@@ -344,6 +347,11 @@ GString postgres::reconnect(CON_SET *pCS)
 }
 
 int postgres::disconnect()
+{
+    return disconnectInternal();
+}
+
+int postgres::disconnectInternal()
 {
 
     deb("Disconnecting and closing...");
@@ -376,9 +384,7 @@ int postgres::disconnect()
 
 
 GString postgres::initAllInternal(GString message, long maxRows,  int getLen, int readClobs)
-{
-
-    printf("initall start, cmd: %s, getLen: %i\n", (char*) message, getLen);
+{    
     deb("::initAll, start. msg: "+message);
 
     GRowHdl * pRow;
@@ -456,7 +462,7 @@ GString postgres::initAllInternal(GString message, long maxRows,  int getLen, in
             }
         }
 
-        if( maxRows > 0 && m_iNumberOfRows >= maxRows ) break;
+        if( maxRows > 0 && m_iNumberOfRows >= (unsigned long) maxRows ) break;
         m_iNumberOfRows++;
         allRowsSeq.add( pRow );
     }
@@ -517,6 +523,7 @@ GString postgres::fillHostVarSeq(GString message)
     if (PQresultStatus(m_pRes) != PGRES_COMMAND_OK)
     {
         sqlError();
+        clearPgRes();
         m_pRes = PQexec(m_pgConn, "END");
         return m_strLastError;
     }
@@ -524,7 +531,10 @@ GString postgres::fillHostVarSeq(GString message)
     m_pRes = PQexec(m_pgConn, "FETCH FORWARD 0 from myCRS");
     if (PQresultStatus(m_pRes) != PGRES_TUPLES_OK)
     {
-        return sqlError();
+        GString err = sqlError();
+        m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
+        m_pRes = PQexec(m_pgConn, "END");
+        return err;
     }
 
     GString newSelect = "Select ";
@@ -673,7 +683,7 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
             }
         }
 
-        if( maxRows >= 0 && m_iNumberOfRows >= maxRows ) break;
+        if( maxRows >= 0 && m_iNumberOfRows >= (unsigned long) maxRows ) break;
         m_iNumberOfRows++;
         allRowsSeq.add( pRow );
         m_pRes = PQexec(m_pgConn, "FETCH NEXT in myCRS");
@@ -686,7 +696,6 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
         }
         if( PQntuples(m_pRes) == 0 ) break;
     }
-    printf("Stop get\n");
     m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
     m_pRes = PQexec(m_pgConn, "END");
     return sqlError();
@@ -699,7 +708,6 @@ GString postgres::initAll(GString message, long maxRows,  int getLen)
 #endif
     return initAllCrs(message, maxRows, getLen);
 
-    printf("initall start, cmd: %s, getLen: %i\n", (char*) message, getLen);
     deb("::initAll, start. msg: "+message);
 
     GRowHdl * pRow;
@@ -771,7 +779,6 @@ GString postgres::initAll(GString message, long maxRows,  int getLen)
     }
     GString data;
     long maxLen;
-    printf("Start get\n");
     //while (PQresultStatus(m_pRes) == PGRES_TUPLES_OK)
     for (int i = 0; i < PQntuples(m_pRes); i++)
     {
@@ -798,7 +805,6 @@ GString postgres::initAll(GString message, long maxRows,  int getLen)
         allRowsSeq.add( pRow );
 
     }
-    printf("Stop get\n");
     clearPgRes();
     m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
 
@@ -1016,7 +1022,7 @@ GString postgres::hostVariable(int col)
     return hostVarSeq.elementAtPosition(col);
 }
 
-GString postgres::currentCursor(GString filter, GString command, long curPos, short commitIt, GSeq <GString> *fileList, GSeq <long> *lobType)
+GString postgres::currentCursor(GString filter, GString command, long curPos, short , GSeq <GString> *, GSeq <long> *)
 {
     deb(__FUNCTION__, "filter: "+filter+", cmd: "+command);
     int rc;
@@ -1052,7 +1058,7 @@ GString postgres::sqlErrInternal()
 //        if( m_pgConn) PQfinish(m_pgConn);
 //        m_pgConn = NULL;
     }
-    printf("POSTGRES: -------------------------\nError: %s\nLastCmd: %s\n------------------\n", (char*) m_strLastError, (char*) m_strLastSqlSelectCommand);
+    //printf("POSTGRES: -------------------------\nError: %s\nLastCmd: %s\n------------------\n", (char*) m_strLastError, (char*) m_strLastSqlSelectCommand);
     deb("FULL: "+m_strLastError+" <-> "+m_strLastSqlSelectCommand);
 #ifndef UTF8_IN_GUI
     m_strLastError = m_strLastError.fromUtf8();
@@ -1340,7 +1346,6 @@ void postgres::convertToBin(GString inFile, GString outFile)
     }
 
     int size = sizeof(outStream);
-    printf("COUNT: %i, SIZE: %i\n", count, size);
 }
 
 
@@ -1386,6 +1391,7 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
     if (PQresultStatus(m_pRes) != PGRES_COMMAND_OK)
     {
         sqlError();
+        clearPgRes();
         m_pRes = PQexec(m_pgConn, "END");
         return m_strLastError;
     }
@@ -1393,7 +1399,10 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
     m_pRes = PQexec(m_pgConn, "FETCH ALL in myCRS");
     if (PQresultStatus(m_pRes) != PGRES_TUPLES_OK)
     {
-        return sqlError();
+        GString err = sqlError();
+        m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
+        m_pRes = PQexec(m_pgConn, "END");
+        return err;
     }
     deb("cols: "+GString(m_iNumberOfColumns));
 
@@ -1507,7 +1516,7 @@ long postgres::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lob
     int  *const fileSize = new int[fileSeq->numberOfElements()];
 
     int rc = 0;
-    for( int i = 1; i <= fileSeq->numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= fileSeq->numberOfElements(); ++i )
     {
         int pos = cmd.indexOf("?");
         cmd = cmd.replaceAt(pos, " ");
@@ -1533,7 +1542,7 @@ long postgres::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lob
 //    }
     m_pRes = PQexecParams(m_pgConn, cmd, fileSeq->numberOfElements(), NULL, fileBuf, fileSize, NULL, 0);
     GString s = PQresultStatus(m_pRes);
-    for( int i = 0; i < fileSeq->numberOfElements(); ++i )
+    for( unsigned long i = 0; i < fileSeq->numberOfElements(); ++i )
     {
         if(!rc) delete [] fileBuf[i];
     }
@@ -1541,7 +1550,6 @@ long postgres::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lob
     delete [] fileBuf;
     delete [] fileSize;
 
-    printf("PQresultStatus(res): %i\n", PQresultStatus(m_pRes));
     if (PQresultStatus(m_pRes) != PGRES_COMMAND_OK)
     {
         return -1;
@@ -1575,7 +1583,7 @@ GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
     cmdSeq.replaceAt(2, encCol);
     //2. rebuild cmd
     cmd = "";
-    for(int i = 1; i <= cmdSeq.numberOfElements(); ++i)
+    for(unsigned long i = 1; i <= cmdSeq.numberOfElements(); ++i)
     {
         cmd += cmdSeq.elementAtPosition(i)+" ";
     }
@@ -1626,7 +1634,6 @@ GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
         *outSize = fwrite((char*) ret.c_str(),1,ret.size(),f);
     }
     else *outSize = fwrite((char*) raw, 1, raw.length(), f);
-    printf("Raw: %s<--\n", (char*) raw);
     fclose(f);
     err = sqlError();
     if( err.occurrencesOf("22p05") && *outSize > 0 ) return "";
@@ -1693,7 +1700,7 @@ int postgres::getDataBases(GSeq <CON_SET*> *dbList)
         return 0;
     }
     CON_SET * pCS;
-    for( int i = 1; i <= this->numberOfRows(); ++i )
+    for( unsigned long i = 1; i <= this->numberOfRows(); ++i )
     {
         pCS = new CON_SET;
         pCS->init();
@@ -1753,8 +1760,8 @@ void postgres::resetAllSeq()
 int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
 {
 
-    GString tabSchema = this->tabSchema(table, 1);
-    GString tabName   = this->tabName(table, 1);
+    GString tabSchema = this->tabSchema(table);
+    GString tabName   = this->tabName(table);
     COL_SPEC *cSpec;
 
     postgres tmpSql(*this);
@@ -1771,7 +1778,7 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
 
 
 
-    printf("Table: %s\n", (char*) table);
+    //printf("Table: %s\n", (char*) table);
     for( unsigned i=1; i<=this->numberOfRows(); ++i )
     {
         cSpec = new COL_SPEC;
@@ -1779,7 +1786,7 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
 
         cSpec->ColName = this->rowElement(i,1).strip("'");
         cSpec->ColType = tmpSql.sqlType(cSpec->ColName);
-        printf(" colName: %s, colTpe: %i\n", (char*) cSpec->ColName, cSpec->ColType);
+        //printf(" colName: %s, colTpe: %i\n", (char*) cSpec->ColName, cSpec->ColType);
 
         /* colType CHARACTER (from syscat.tables) needs to be truncated to CHAR */
         cSpec->ColTypeName = this->rowElement(i,2).strip("'");
@@ -1859,7 +1866,7 @@ int postgres::getTriggers(GString table, GString *text)
 
     *text = "-- Triggers and routines --";
     GSeq <GString> trgSeq = getTriggerSeq(table);
-    for(int i = 1; i <= trgSeq.numberOfElements(); ++i)
+    for(unsigned long i = 1; i <= trgSeq.numberOfElements(); ++i)
     {
         *text += "\n-- Entry #"+GString(i)+":\n"+trgSeq.elementAtPosition(i);
     }
@@ -1869,8 +1876,8 @@ int postgres::getTriggers(GString table, GString *text)
 GSeq <GString> postgres::getTriggerSeq(GString table)
 {
     deb("getTriggerSeq start");
-    GString tabSchema = this->tabSchema(table, 1);
-    GString tabName   = this->tabName(table, 1);
+    GString tabSchema = this->tabSchema(table);
+    GString tabName   = this->tabName(table);
     GString trig;
 
     GString routineName, routine, routineString;
@@ -1915,7 +1922,6 @@ GString postgres::getRoutineDefinition(GString catalog, GString routineName)
     GString cmd = "select routine_definition from information_schema.routines where "
             "routine_name='"+routineName+"' and routine_catalog='"+catalog+"'";
     tmp->initAll(cmd);
-    printf("Routine: %s\n", (char*) cmd);
     if( tmp->numberOfRows() > 0 )
     {
         routineDefinition = tmp->rowElement(1, 1).strip("'");
@@ -1948,9 +1954,9 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
     GSeq <IDX_INFO*> indexSeq;
     GString cmd = "SELECT contype, connamespace::regnamespace, conrelid::regclass, attname, conname, indexdef "
           "FROM pg_attribute a JOIN pg_constraint c ON attrelid = conrelid AND attnum = ANY (conkey) "
-          "JOIN pg_catalog.pg_indexes i on schemaname='"+tabSchema(table, 1)+"' and tablename='"+tabName(table, 1)+"' "
+          "JOIN pg_catalog.pg_indexes i on schemaname='"+table+"' and tablename='"+tabName(table)+"' "
           "and indexname=c.conname "
-          "where connamespace='"+tabSchema(table)+"'::regnamespace and conrelid ='"+tabSchema(table)+"."+tabName(table)+"'::regclass "
+          "where connamespace='"+table+"'::regnamespace and conrelid ='"+table+"."+tabName(table)+"'::regclass "
           //"where connamespace='"+tabSchema(table)+"'::regnamespace and conrelid ='"+tabName(table)+"'::regclass "
           "and contype != 'f' "
           "order by c.contype, c.conname";
@@ -1965,15 +1971,18 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
     cmd = "SELECT idx.indrelid, i.relname, idx.indisunique, idx.indisprimary, am.amname AS index_type, idx.indkey, "
            "ARRAY(SELECT pg_get_indexdef(idx.indexrelid, k + 1, TRUE) FROM generate_subscripts(idx.indkey, 1) AS k ORDER BY k) AS index_keys, "
            "FROM pg_index AS idx JOIN pg_class AS i ON i.oid = idx.indexrelid JOIN pg_am AS am ON i.relam = am.oid JOIN pg_namespace AS NS ON i.relnamespace = NS.OID "
-           " JOIN pg_user AS U ON i.relowner = U.usesysid where idx.indrelid  ='"+tabSchema(table, 1)+"."+tabName(table, 1)+"'::regclass ";
+           " JOIN pg_user AS U ON i.relowner = U.usesysid where idx.indrelid  ='"+tabSchema(table)+"."+tabName(table)+"'::regclass ";
 
     cmd ="SELECT idx.indrelid, relnamespace::regnamespace, i.relname, idx.indisunique, idx.indisprimary, am.amname AS index_type, idx.indkey, ixs.indexdef, "
                "ARRAY(SELECT pg_get_indexdef(idx.indexrelid, k + 1, TRUE) FROM generate_subscripts(idx.indkey, 1) AS k ORDER BY k) AS index_keys "
                "FROM pg_index AS idx JOIN pg_class AS i ON i.oid = idx.indexrelid JOIN pg_am AS am ON i.relam = am.oid JOIN pg_namespace AS NS ON i.relnamespace = NS.OID "
-               "join pg_indexes ixs on i.relname=indexname JOIN pg_user AS U ON i.relowner = U.usesysid where idx.indrelid ='\""+tabSchema(table, 1)+"\".\""+tabName(table, 1)+"\"'::regclass ";
+               "join pg_indexes ixs on i.relname=indexname "
+			   //"JOIN pg_user AS U ON i.relowner = U.usesysid "
+			   "where idx.indrelid ='\""+tabSchema(table)+"\".\""+tabName(table)+"\"'::regclass ";
 
+	deb("Calling getIndexInfoExtended");
     getIndexInfoExtended(cmd, &indexSeq, table);
-
+	deb("Calling getIndexInfoExtended done");
 
     //foreign keys
 //    cmd = "SELECT conrelid::regclass AS table_from, conname, pg_get_constraintdef(oid) FROM   pg_constraint "
@@ -1981,13 +1990,15 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
 //          "ORDER  BY conrelid::regclass::text, contype DESC;";
 //    getIndexInfo(cmd, &indexSeq);
 
-
-    cmd = "SELECT contype,'"+tabSchema(table)+"'::regnamespace, conrelid::regclass AS table_from, 'N/A',conname, pg_get_constraintdef(oid) FROM   pg_constraint "
-          "WHERE  contype IN ('f') AND connamespace = '"+tabSchema(table)+"'::regnamespace "
-          "and (conrelid::regclass::text = '"+table+"' OR conrelid::regclass::text = '"+tabName(table, 1)+"') "
+    //This should get all foreign and primary keys
+	deb("Calling getIndexInfo, table: "+table);
+    cmd = "SELECT contype,'\""+tabSchema(table)+"\"'::regnamespace, conrelid::regclass AS table_from, 'N/A',conname, pg_get_constraintdef(oid) FROM   pg_constraint "
+          "WHERE  contype IN ('f') AND connamespace = '\""+tabSchema(table)+"\"'::regnamespace "
+          "and (conrelid::regclass::text = '"+table+"' OR conrelid::regclass::text = '\""+tabName(table)+"\"') "
           "ORDER  BY conrelid::regclass::text, contype DESC";
 
     getIndexInfo(cmd, &indexSeq, table);
+	deb("Calling getIndexInfo, table: "+table+" done");
 
 /*
     cmd = "SELECT contype,connamespace::regnamespace, conrelid::regclass, attname, conname, pg_get_constraintdef(c.oid) as cmd "
@@ -1998,12 +2009,15 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
     getIndexInfo(cmd, &indexSeq);
 */
 
-    cmd = "select 's', '"+tabSchema(table, 1)+"', '', 'N/A', indexname, indexdef from pg_catalog.pg_indexes where schemaname='"+tabSchema(table, 1)+"' and tablename='"+tabName(table,1)+"'";
-    getIndexInfo(cmd, &indexSeq);
+    //This should get all remaining indexes
+    deb("Calling getIndexInfo for remaining info");
+    cmd = "select 's', '"+tabSchema(table)+"', '', 'N/A', indexname, indexdef from pg_catalog.pg_indexes where schemaname='"+tabSchema(table)+"' and tablename='"+tabName(table)+"'";
+    getIndexInfo(cmd, &indexSeq, table);
+    deb("Calling getIndexInfo for remaining info done");
 
 /*
     cmd = "select contype, schemaname, tablename, indexname, indexdef from pg_catalog.pg_indexes i "
-          "full outer join pg_constraint c on conname=indexname where schemaname='"+tabSchema(table,1)+"' and "
+          "full outer join pg_constraint c on conname=indexname where schemaname='"+tabSchema(table)+"' and "
           "tablename='"+tabName(table,1)+"'";
     getIndexInfo(cmd, &indexSeq);
 */
@@ -2051,12 +2065,54 @@ void postgres::getIndexInfo(GString cmd, GSeq <IDX_INFO*> *indexSeq, GString tab
         pIdx->DeleteRule = "N/A";
         pIdx->StatsTime = "N/A";
         if( pIdx->Type == DEF_IDX_FORKEY ) pIdx->Stmt = "ALTER TABLE "+tableName+ " ADD CONSTRAINT "+this->rowElement(i, 5).strip("'")+" "+this->rowElement(i, 6).strip("'")+";";
-        else pIdx->Stmt = this->rowElement(i, 6).strip("'")+";";
+        else pIdx->Stmt = this->rowElement(i, 6).strip("'")+";";        
         indName = this->rowElement(i, 5).strip("'");
 
         addToIdxSeq(indexSeq, pIdx);
-        deb("::fillIndexView, i: "+GString(i)+", currIDx: "+GString(i));
+        deb("::getIndexInfo, i: "+GString(i)+", currIDx: "+GString(i)+", Name: "+pIdx->Name+", Type: "+pIdx->Type);
     }
+    //Doing this outside the loop saves a (short lived) connection instance
+    for( int i = 1; i <= indexSeq->numberOfElements(); ++i )
+    {
+        getConstraintStmt(indexSeq->elementAtPosition(i), tableName);
+    }
+}
+
+void postgres::getConstraintStmt(IDX_INFO * pIdx, GString table)
+{
+    GString cmd = "SELECT column_name FROM information_schema.key_column_usage WHERE constraint_name='"+pIdx->Name+"' "
+                  "AND table_schema='"+tabSchema(table)+"' and table_name='"+tabName(table)+"' order by ordinal_position";
+    GString err = this->initAllCrs(cmd, -1, 0);
+    if( this->numberOfRows() == 0 || err.length() ) return;
+
+    GString cols;
+    for(int  i=1; i<=(int)this->numberOfRows(); ++i )
+    {
+        cols += "\""+this->rowElement(i,1).strip('\'')+"\", ";
+    }
+    cols = cols.stripTrailing(", ");
+
+    GString stmt;
+    if( pIdx->Type == DEF_IDX_UNQ) stmt = "alter table "+table+" add constraint "+pIdx->Name+" unique ("+cols+");";
+    else if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM )
+    {
+        GString refStmt = getForeigneKeyStatement(table, pIdx->Name);
+        if( refStmt.length() ) stmt = "alter table "+table+" add constraint "+pIdx->Name+" "+refStmt+";";
+    }
+    else return;
+
+    pIdx->Stmt = stmt;
+}
+
+
+GString postgres::getForeigneKeyStatement(GString table, GString idxName)
+{
+    GString cmd = " SELECT conname, pg_catalog.pg_get_constraintdef(r.oid, true) as condef "
+    "FROM pg_catalog.pg_constraint r WHERE r.conrelid = '"+table+"'::regclass AND (r.contype = 'f' OR r.contype = 'p' ) "
+    "AND conname='"+idxName+"'";
+    this->initAllCrs(cmd, -1, 0);
+    if( !this->numberOfRows() ) return "";
+    return this->rowElement(1,2).strip("'");
 }
 
 void postgres::getIndexInfoExtended(GString cmd, GSeq <IDX_INFO*> *indexSeq, GString tableName)
@@ -2112,14 +2168,14 @@ void postgres::getIndexInfoExtended(GString cmd, GSeq <IDX_INFO*> *indexSeq, GSt
         else pIdx->Stmt = this->rowElement(i, 8).strip("'")+";";
 
         addToIdxSeq(indexSeq, pIdx);
-        deb("::fillIndexView, i: "+GString(i)+", currIDx: "+GString(i));
+        deb("::getIndexInfoExtended, i: "+GString(i)+", currIDx: "+GString(i)+", Name: "+pIdx->Name+", Type: "+pIdx->Type);
     }
 }
 
 
 void postgres::addToIdxSeq(GSeq <IDX_INFO*> *indexSeq, IDX_INFO *pIdx)
 {
-    for( int i = 1; i <= indexSeq->numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= indexSeq->numberOfElements(); ++i )
     {
         IDX_INFO *exIdx = indexSeq->elementAtPosition(i);
         if( exIdx->Name == pIdx->Name ) return;
@@ -2288,43 +2344,42 @@ int postgres::getUniqueCols(GString table, GSeq <GString> * colSeq)
 {
 
     deb("::getUniqueCols start");
-    GString cmd = "SELECT distinct(column_name) FROM information_schema.constraint_column_usage WHERE table_schema='"+tabSchema(table, 1)+"' AND "
-                   "table_name='"+tabName(table, 1)+"'";
+    GString cmd = "SELECT distinct(column_name) FROM information_schema.constraint_column_usage WHERE table_schema='"+tabSchema(table)+"' AND "
+                   "table_name='"+tabName(table)+"'";
 
     deb("getUniqueCols, cmd: "+cmd);
     this->initAll(cmd);
     deb("getUniqueCols, cols: "+GString(this->numberOfRows()));
     if( this->numberOfRows() == 0 ) return 1;
-    for(int i = 1; i <= this->numberOfRows(); ++i )
+    for(unsigned long i = 1; i <= this->numberOfRows(); ++i )
     {
         colSeq->add(this->rowElement(i, 1).strip("'"));
     }
     return 0;
 }
 
-GString postgres::tabName(GString table, int removeDoubleQuotes)
-{
-    if( removeDoubleQuotes) table = table.removeAll('\"');
+GString postgres::tabName(GString table)
+{    
     deb("postgres::tabName: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table = table.remove(1, table.indexOf("."));
-    return table.subString(table.indexOf(".")+1, table.length()).strip();
+    return GStuff::tabName(table).strip("\"");
 }
 GString postgres::context(GString table)
 {
-    table.removeAll('\"');
-    deb("postgres::context for "+table);
-    if( table.occurrencesOf(".") != 2 ) return "";
-    return table.subString(1, table.indexOf(".")-1);
+    PMF_UNUSED(table);
+    return "";
 }
 
-GString postgres::tabSchema(GString table, int removeDoubleQuotes)
+GString postgres::serverVersion( )
 {
-    if( removeDoubleQuotes) table.removeAll('\"');
+    this->initAll("select version()");
+    if( this->numberOfRows() > 0 ) return this->rowElement(1,1).strip("'");
+    return "<Failed to get version>";
+}
+
+GString postgres::tabSchema(GString table)
+{
     deb("postgres::tabSchema: "+table);
-    if( table.occurrencesOf(".") != 2 && table.occurrencesOf(".") != 1) return "@ErrTabString";
-    if( table.occurrencesOf(".") == 2 ) table.remove(1, table.indexOf("."));
-    return table.subString(1, table.indexOf(".")-1);
+    return GStuff::tabSchema(table).strip("\"");
 }
 
 void postgres::createXMLCastString(GString &xmlData)
@@ -2561,20 +2616,22 @@ GString postgres::getDdlForView(GString tableName)
 {
     this->initAll("select * from "+tableName, 1);
     GString cols;
-    for(int i = 1; i <= this->numberOfColumns();++i)
+    for(unsigned long i = 1; i <= this->numberOfColumns();++i)
     {
         cols += "\""+this->hostVariable(i)+"\", ";
     }
     cols = "(" + cols.stripTrailing(", ") + ") ";
 
     this->setCLOBReader(1);
-    this->initAll("SELECT VIEW_DEFINITION FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA='"+ tabSchema(tableName, 1)+"' AND TABLE_NAME='"+tabName(tableName, 1)+"'");
+    this->initAll("SELECT VIEW_DEFINITION FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA='"+ tabSchema(tableName)+"' AND TABLE_NAME='"+tabName(tableName)+"'");
     this->setCLOBReader(1);
     if( this->numberOfRows() == 0 ) return "";
-    return "CREATE VIEW "+tableName+"\n"+cols+"\nAS "+  cleanString(this->rowElement(1, 1).strip())+"; ";
+    GString viewCmd = cleanString(this->rowElement(1, 1).strip());
+    if( !viewCmd.length()) return "This view is not owned by a currently enabled role, so no info available.";
+    return "CREATE VIEW "+tableName+"\n"+cols+"\nAS "+viewCmd +"; ";
 }
 
-void postgres::setAutoCommmit(int commit)
+void postgres::setAutoCommmit(int )
 {
 
 }
@@ -2634,7 +2691,7 @@ TABLE_PROPS postgres::getTableProps(GString tableName)
     TABLE_PROPS tableProps;
     tableProps.init();
 
-    this->initAll("SELECT TABLE_TYPE FROM information_schema.TABLES where TABLE_SCHEMA='"+ tabSchema(tableName, 1)+"' AND TABLE_NAME='"+tabName(tableName, 1)+"'");
+    this->initAll("SELECT TABLE_TYPE FROM information_schema.TABLES where TABLE_SCHEMA='"+ tabSchema(tableName)+"' AND TABLE_NAME='"+tabName(tableName)+"'");
     if( rowElement(1,1).strip("'") == "VIEW" ) tableProps.TableType = TYPE_TYPED_VIEW;
     else if( rowElement(1,1).strip("'") == "BASE TABLE" ) tableProps.TableType = TYPE_TYPED_TABLE;
     else if( rowElement(1,1).strip("'") == "SYSTEM VIEW" ) tableProps.TableType = TYPE_TYPED_VIEW;
@@ -2668,12 +2725,12 @@ int postgres::deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowC
 
 
     cmd = "DELETE FROM "+tableName +" WHERE (";
-    for( int i = 1; i <= colSeq->numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= colSeq->numberOfElements(); ++i )
     {
         cmd += addQuotes(colSeq->elementAtPosition(i))+",";
     }
     cmd = cmd.stripTrailing(",") + ") in (select ";
-    for( int i = 1; i <= colSeq->numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= colSeq->numberOfElements(); ++i )
     {
         cmd += addQuotes(colSeq->elementAtPosition(i))+",";
     }
@@ -2701,13 +2758,11 @@ void postgres::clearPgRes()
     {
         sqlCode = PQresultErrorField(m_pRes, PG_DIAG_SQLSTATE);
         count = PQntuples(m_pRes);
-    }
-    if( sqlCode != NULL )
-    {
-        int x = count;
-    }
+		if( sqlCode) deb("clearPgRes, sqlCode: "+GString(sqlCode));
+		deb("clearPgRes, count: "+GString(count));
+    }    
     PQclear(m_pRes);
-    //m_pRes = NULL;
+    m_pRes = NULL;
 }
 
 void postgres::fillReservedKeySeq()
@@ -2762,7 +2817,7 @@ void postgres::fillReservedKeySeq()
  *
  *****************************************************************/
 #ifdef  QT4_DSQL
-GString postgres::getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel)
+GString postgres::getIdenticals(GString table, QWidget*, QListWidget *, short )
 {
 
     GString message = "SELECT * FROM "+table;
@@ -2797,7 +2852,7 @@ GString  postgres::fillIndexView(GString table, QWidget* parent, QTableWidget *p
             "inner join sys.indexes i on i.object_id = t.object_id "
             "inner join sys.index_columns ic on ic.object_id = t.object_id "
             "inner join sys.columns c on c.object_id = t.object_id and ic.column_id = c.column_id "
-            "where s.name='"+tabSchema(table, 1)+"' and t.name='"+tabName(table, 1)+"'";
+            "where s.name='"+tabSchema(table)+"' and t.name='"+tabName(table)+"'";
     this->initAll(cmd);
     deb("::fillIndexView, cmd: "+cmd);
     deb("::fillIndexView, found: "+GString(this->numberOfRows()));

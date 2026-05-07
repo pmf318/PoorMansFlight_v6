@@ -10,7 +10,7 @@ message(From SET2: $$PMF_VERSION)
 #message(From SET4: $$(PMF_BLD_VER))
 
 isEmpty(PMF_VERSION){
-        PMF_VERSION=6010
+        PMF_VERSION=6012
 }
 
 

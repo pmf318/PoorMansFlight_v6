@@ -112,6 +112,7 @@ public:
     GXml getBlocksFromXPath(GString tag);
     GXml getBlockAtPosition(GString tag, int position);
     int countBlocks(GString tag);
+	GString getValue();
 
     int attributeCount();
     GString getAttribute(GString name);

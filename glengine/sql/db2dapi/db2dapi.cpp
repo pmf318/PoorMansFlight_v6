@@ -190,19 +190,22 @@ void db2dapi::setGDebug(GDebug *pGDB)
 ****************************************************************/
 int db2dapi::initSnapshot(struct sqlma *pSqlMA, int type)
 {
-
-//    if( !nodeName.length() || nodeName == _HOST_DEFAULT )
-//    {
-//        nodeName = getenv("DB2INSTANCE");
-//        if( !nodeName.length() )  nodeName = "DB2"; //We're guessing here...
-//    }
-    //This apparently confuses the monitor results for dynSQL on remote instances...
-//    if( nodeName != "DB2" ) sqleatin(nodeName, user, pwd, &sqlca);
-//    if( sqlca.sqlcode  )
-//    {
-//        mb("Tried to attach to instance "+nodeName+". It failed with error-code "+GString(sqlca.sqlcode));
-//        return 1;
-//    }
+	GString nodeName = m_gstrNodeName;
+	printf("::initSnap, node: %s\n", (char*)m_gstrNodeName); 
+    if( !nodeName.length() || nodeName == _HOST_DEFAULT )
+    {
+        nodeName = getenv("DB2INSTANCE");
+        if( !nodeName.length() )  nodeName = "DB2"; //We're guessing here...
+    }
+	printf("::initSnap, node2: %s\n", (char*)m_gstrNodeName); 
+  //This apparently confuses the monitor results for dynSQL on remote instances...
+    if( nodeName != "DB2" ) sqleatin(nodeName, m_gstrUser, m_gstrPwd, &sqlca);
+	printf("::initSnap, err: %i\n", sqlca.sqlcode);
+    if( sqlca.sqlcode  )
+    {
+        mb("Tried to attach to instance "+nodeName+". It failed with error-code "+GString(sqlca.sqlcode));
+        return 1;
+    }
     //Done attach
     int erc;
     struct sqlm_collected collected;
@@ -344,27 +347,30 @@ int db2dapi::initSnapshot(struct sqlma *pSqlMA, int type)
 
 int db2dapi::initMonitor(GString database, GString node, GString user, GString pwd)
 {
-    int rc = 0;
+	printf("::initMon start, node: %s\n", (char*) node);
     m_gstrDbName = database;
     m_gstrNodeName = node;
     m_gstrUser = user;
     m_gstrPwd = pwd;
     if( m_gstrNodeName == _HOST_DEFAULT ) m_gstrNodeName= "";
 
-//    if( !m_gstrNodeName.length() || m_gstrNodeName == _HOST_DEFAULT )
-//    {
-//        m_gstrNodeName = getenv("DB2INSTANCE");
-//        if( !m_gstrNodeName.length() )  m_gstrNodeName = "DB2"; //We're guessing here...
-//    }
-    //This apparently confuses the monitor results for dynSQL on remote instances...
-//    if( nodeName != "DB2" ) sqleatin(nodeName, user, pwd, &sqlca);
-//    if( sqlca.sqlcode  )
-//    {
-//        mb("Tried to attach to instance "+nodeName+". It failed with error-code "+GString(sqlca.sqlcode));
-//        return 1;
-//    }
+	printf("::initMon, node2: %s\n", (char*) m_gstrNodeName);
+    if( !m_gstrNodeName.length() || m_gstrNodeName == _HOST_DEFAULT )
+    {
+        m_gstrNodeName = getenv("DB2INSTANCE");
+        if( !m_gstrNodeName.length() )  m_gstrNodeName = "DB2"; //We're guessing here...
+    }
+	printf("::initMon, node3: %s\n", (char*) m_gstrNodeName);
+  //This apparently confuses the monitor results for dynSQL on remote instances...
+    if( m_gstrNodeName != "DB2" ) sqleatin(m_gstrNodeName, user, pwd, &sqlca);
+	printf("::initMon, err: %i\n", sqlca.sqlcode);
+    if( sqlca.sqlcode  )
+    {
+        mb("Tried to attach to instance "+m_gstrNodeName+". It failed with error-code "+GString(sqlca.sqlcode));
+        return 1;
+    }
 
-    rc = sqleatin(m_gstrNodeName, m_gstrUser, m_gstrPwd, &sqlca);
+    sqleatin(m_gstrNodeName, m_gstrUser, m_gstrPwd, &sqlca);
     //getDBVersion(m_gstrDbName);
 //    if( m_gstrNodeName == _HOST_DEFAULT ) m_gstrNodeName= "";
 //    else rc = sqleatin(m_gstrNodeName, m_gstrNodeName, m_gstrNodeName, &sqlca);
@@ -440,13 +446,13 @@ int db2dapi::startMonitor()
     switchesData.iReturnData = 0;
     db2MonitorSwitches(db2Version970, &switchesData, &sqlca);
     switchesData.poBuffer = NULL;
-    int state;
-    state = switchesList[SQLM_UOW_SW].output_state;
-    state = switchesList[SQLM_STATEMENT_SW].output_state;
-    state = switchesList[SQLM_TABLE_SW].output_state;
-    state = switchesList[SQLM_BUFFER_POOL_SW].output_state;
-    state = switchesList[SQLM_LOCK_SW].output_state;
-    state = switchesList[SQLM_SORT_SW].output_state;
+
+    switchesList[SQLM_UOW_SW].output_state;
+    switchesList[SQLM_STATEMENT_SW].output_state;
+    switchesList[SQLM_TABLE_SW].output_state;
+    switchesList[SQLM_BUFFER_POOL_SW].output_state;
+    switchesList[SQLM_LOCK_SW].output_state;
+    switchesList[SQLM_SORT_SW].output_state;
 
 
     if (sqlca.sqlcode < 0L)
@@ -1059,7 +1065,6 @@ int db2dapi::fillLock(char * pStart)
 
     RowData * dataSeq;
     pData = (char*) pBlock;
-    int i = 0;
     while( pData < pEnd )
     {
         tm("fillLock, in while");
@@ -1119,7 +1124,6 @@ int db2dapi::fillLock(char * pStart)
 
         rowSeq.add(dataSeq);
         //next row in QListWidget
-        i++;
     }
     //for( int i = 0; i < pLV->rowCount(); ++i ) pLV->resizeRowToContents ( i ) ;
     return 0;
@@ -1552,7 +1556,6 @@ int db2dapi::importTable(GString dataFile, GSeq<GString> *pathSeq, GString forma
 {
     tm("Start Import...");
     if( pathSeq->numberOfElements() == 0 ) return -1;
-     char temp[256];
 
     tm("Importing "+dataFile+", paths: "+GString(pathSeq->numberOfElements())+", path0: "+pathSeq->elementAtPosition(1)+", format: "+format+" stmt: "+statement+", msgFile: "+msgFile+", modifierString: "+modifierString);
     struct sqldcol       columnData;
@@ -2366,7 +2369,7 @@ GString db2dapi::reorgTableNewApi(GString table, GString indexName, GString tabS
     return "";
 }
 
-GString db2dapi::runStatsNewApi(GString table, GSeq <GString> * indList,  unsigned char statsOpt, unsigned char shareLevel )
+GString db2dapi::runStatsNewApi(GString table, GSeq <GString> *,  unsigned char, unsigned char )
 {
     db2RunstatsData runStatData;
     db2Uint32 versionNumber = db2Version1010;

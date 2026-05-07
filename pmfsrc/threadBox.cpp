@@ -24,7 +24,7 @@ ThreadBox::ThreadBox(QWidget *parent, const char* name, const char* procName, co
 //  :QDialog(parent, name, TRUE )
     :QDialog(parent) /////, "info", TRUE, Qt::WStyle_Customize | Qt::WStyle_DialogBorder | Qt::WStyle_Title | Qt::WStyle_ContextHelp)
 {
-
+	deb("ThreadBox::CTor");
     this->setWindowTitle(name);
     m_dbTypeName = dbTypeName;
 
@@ -64,7 +64,7 @@ ThreadBox::ThreadBox(QWidget *parent, const char* name, const char* procName, co
     grid->addWidget(infoText, 3,1);
     
     m_pThread = NULL;
-    
+    deb("ThreadBox::CTor done.");
 
     //    closeB = new QPushButton(bg, "OK");
     /*
@@ -125,34 +125,40 @@ void ThreadBox::keyPressEvent(QKeyEvent * key)
     //if( key->key() == Key::Key_Escape ) close();
     if( key->key() == Qt::Key_Escape )
     {
-        if( m_dbTypeName.length() )
+        if( m_dbTypeName.length() && m_dbTypeName == _DB2 )
         {
             DBAPIPlugin * pApi = new DBAPIPlugin(m_dbTypeName);
             if( pApi && pApi->isOK() )
             {
-                printf("Sending interrupt...\n");
+                deb("Sending interrupt...");
                 pApi->stopReq();
-                printf("Sending interrupt...Done.\n");
+                deb("Sending interrupt...Done.");
                 delete pApi;
-                printf("Sending interrupt...API deleted.\n");
+                deb("Sending interrupt...API deleted.");
             }
         }
-        printf("Sending interrupt...setting box msg.\n");
+        else m_pThread->setAlive(0);
+        deb("Sending interrupt...setting box msg.");
         this->setWindowTitle("STOPPING");
         messageLabel->setText("...waiting for termination...");
         messageLabel->repaint();
         this->repaint();
-        printf("Sending interrupt...waiting for thread...\n");
+        deb("Sending interrupt...waiting for thread...");
         if( m_pThread )
         {
             while(m_pThread->isAlive())
             {
-                printf("Sending interrupt...waiting for thread-in while\n");
+                deb("Sending interrupt...waiting for thread-in while");
                 GStuff::dormez(200);
             }
         }
+
         //m_pThread->stop();
-        close();
+		deb("Closing...");
+        //close();
+		deb("Ignoring key...");
+        //key->ignore();
+		deb("Done");
     }
 }
 
@@ -187,4 +193,12 @@ void ThreadBox::closeEvent(QCloseEvent * event)
 void ThreadBox::setThread(GThread * pThread)
 {
     m_pThread = pThread;
+}
+
+void ThreadBox::deb(GString msg)
+{
+	printf("Gthread> %s\n", (char*) msg);
+	#ifdef MAKE_VC
+	_flushall();
+	#endif
 }

@@ -16,6 +16,15 @@
 
 #include <gseq.hpp>
 
+#ifdef MAKE_VC
+#include <string>
+#include <iostream>
+#include <vector>
+#include <fstream>
+
+using namespace std;
+#endif
+
 /*********************************************************************
 *********************************************************************/
 GString GFile::version()
@@ -25,15 +34,15 @@ GString GFile::version()
 /*********************************************************************
 *********************************************************************/
 //Constructors....
-GFile::GFile(int debugMode)
+GFile::GFile(GDebug * pGDeb)
 { 
 	init = 0; 
-	m_iDebug = debugMode;
+	m_pGDeb = pGDeb;
 }
 
-GFile::GFile(GString fName, int action, int debugMode)
+GFile::GFile(GString fName, int action, GDebug * pGDeb)
 {
-	m_iDebug = debugMode;
+	m_pGDeb = pGDeb;
    tm("Default Constructor, action: "+GString(action)+", file: "+fName);
    fileName = fName;
    FILE *f;
@@ -57,10 +66,13 @@ GFile::GFile(GString fName, int action, int debugMode)
         f = fopen(fileName, "r+");
         break;
    }
-   if( !f  ) return;
+   tm("Default Constructor, checking success...");
+   if( !f  ) return;   
    init = 1;
-   fillSeq(f);
    fclose(f);
+   tm("Default Constructor, filling seq...");
+   fillSeq(fName);
+   tm("Default Constructor, done.");
 }
 
 GFile::~GFile()
@@ -76,18 +88,49 @@ int GFile::readFile(GString fName)
    init = 0;
    if( !f  ) return 1;
    init = 1;
-   fillSeq(f);
    fclose(f);
+   tm("GFile::readFile, filling seq...");
+   fillSeq(fName);
+   tm("GFile::readFile, filling seq...done");
    return 0;
 }
 
-int GFile::fillSeq(FILE *f)
+int GFile::fillSeq(GString fName)
 {
 #ifdef MAKE_VC
+    tm("WIN: FillSeq start");
+	tm("WIN: FillSeq from file "+fName);
+	ifstream inFile(fName);
+	string line;
+	while (getline(inFile, line))
+	{
+		m_seqLines.add(line);
+	}   
+	tm("WIN: FillSeq done");
+	tm("WIN: FillSeq done, lines: "+GString(m_seqLines.numberOfElements()));
+#else
+	FILE *f;
+	f = fopen(fileName, "r");
+    fseek( f, 0, SEEK_SET );
+    char * line = NULL;
+    size_t len = 0;
+    ssize_t read;
+    while ((read = getline(&line, &len, f)) != -1)
+    {
+        m_seqLines.add(line);
+    }
+    if (line) free(line);
+    //if( fName.occurrencesOf("csv") ) GStuff::dormez(15000);
+    fclose(f);
+#endif
+/*	
+	//DEAD CODE AHEAD
+#ifdef MAKE_VC
+	//This is way too slow.
     int c;
     GString line;
     c = getc(f);
-    if (c == EOF) return 0;
+    if (c == EOF) {tm("WIN: FillSeq done (EOF)");return 0;}
     fseek( f, 0, SEEK_SET );
     while( c != EOF )
     {
@@ -101,6 +144,7 @@ int GFile::fillSeq(FILE *f)
         else line += (char)c;
     }
     if( line.length() ) m_seqLines.add(line);
+	tm("WIN: FillSeq done");
 #else
     fseek( f, 0, SEEK_SET );
     char * line = NULL;
@@ -111,7 +155,9 @@ int GFile::fillSeq(FILE *f)
         m_seqLines.add(line);
     }
     if (line) free(line);
-#endif
+	
+#endif	
+*/
     return 0;
 }
 
@@ -391,9 +437,26 @@ int GFile::lines()
     return m_seqLines.numberOfElements();
 }
 
+int GFile::fileExists(GString fName)
+{
+   FILE *f;
+   f = fopen(fName, "r");
+   if( !f ) return 0;
+   else fclose(f);
+   return 1;
+}
+
+
 void GFile::tm(GString message)
 {
-    GDebug::debMsg("GFile", 1, message);
+	if( m_pGDeb ) m_pGDeb->debugMsg("GFile> ", 1, message);
+	return;
+    GDebug::debMsg(GStuff::GetTime()+"  GFile>", 1, message);
+	printf("GFile> %s\n", (char*) message);
+	#ifdef MAKE_VC
+	_flushall();
+	#endif
+	
 }
 
 

@@ -108,6 +108,9 @@ public:
 
     VCExport static void xorEncrypt(char *data, int data_len);
     VCExport static int runSystemCmd(GString cmd, GString &res, GString &err);
+    VCExport static GString tabName(GString table, bool hasContext = false);
+    VCExport static GString tabSchema(GString table, bool hasContext = false);
+    VCExport static GString tabContext(GString table);    
 
 
 private:
@@ -115,6 +118,7 @@ private:
 #ifdef MAKE_VC
     static int runWinCmd(const char* cmd, GString &res, GString &err);
 #endif
+    static int splitTableName(GString table, GSeq <GString> *dataSeq);
 };
 
 #endif
