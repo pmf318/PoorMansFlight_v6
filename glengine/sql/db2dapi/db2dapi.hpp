@@ -115,7 +115,7 @@ public:
     VCExport  ~db2dapi();
     VCExport  db2dapi* clone() const;
     //VCExport  db2dapi(db2dapi & aDBAPI);
-    VCExport  db2dapi( db2dapi const & o);
+    VCExport  db2dapi( db2dapi const& o);
     VCExport  GString SQLError();
     VCExport  void startMainThread();
 

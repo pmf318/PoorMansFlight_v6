@@ -163,7 +163,7 @@ int EditDoubleByte::loadFromFile()
     if( m_pItem->text() == "NULL") return 0;
     GString path = Helper::tempPath();
     GString fileName = path + "PMF6_LOB.TMP";
-	printf("fil: %s\n", (char*) fileName);
+    //printf("fil: %s\n", (char*) fileName);
     if( m_Master->writeDataToFile(m_pItem, fileName, &outSize) ) return 1;
     this->setSrcFile(fileName);
     return 0;
@@ -222,6 +222,7 @@ int EditDoubleByte::loadData()
     else if(m_iType == CT_GRAPHIC ) erc = loadGraphicData();
     else if( m_iType == CT_DBCLOB ) erc = loadGraphicData(); //loadBinaryFile();
     else if( m_iType == CT_CLOB ) erc = loadFromFile(); //loadBinaryFile();
+    else if( m_iType == CT_PMF_TXT ) erc = loadFromFile(); //loadBinaryFile();
     else if( m_iType == CT_PMF_RAW ) erc = loadFromItem();
     else if( m_iType == CT_BLOB ) erc = loadFromFile();
     else erc = loadFromItem();
@@ -236,6 +237,23 @@ int EditDoubleByte::loadData()
 void EditDoubleByte::displayChecked()
 {
     loadData();
+}
+
+void EditDoubleByte::loadAsLOB(GString constraint)
+{
+    GString path = Helper::tempPath();
+    GString fileName = path + "PMF6_LOB2.TMP";
+    saveDataToFile(fileName);
+    GSeq <GString> fileSeq;
+    GSeq <long> lobTypeSeq;
+
+    fileSeq.add(fileName);
+    GString cmd = "UPDATE "+m_Master->currentTable()+" SET "+m_strColName+"=? " +constraint;
+    int col = m_pItem->column()-1;
+    lobTypeSeq.add(m_Master->m_pMainDSQL->sqlType(col));
+    int erc = m_pIDSQL->uploadBlob(cmd, &fileSeq, &lobTypeSeq);
+    if( erc ) msg("Failed: Error "+GString(erc)+", "+m_pIDSQL->sqlError());
+    remove(fileName);
 }
 
 void EditDoubleByte::updateDB()
@@ -256,31 +274,23 @@ void EditDoubleByte::updateDB()
         GString data = "'"+this->data()+"'";
         if( m_iType == CT_STRING || m_iType == CT_CLOB) m_pIDSQL->convToSQL(data);
 
-        if( data.length() <= 32000 && m_iType != 4 /*&& data.occurrencesOf('\t') == 0*/ )
+        if( data.length() <= 32000 && m_iType != 4  )
         {
             GString cmd = "UPDATE "+m_Master->currentTable()+" SET "+m_strColName+"="+data+" " +constraint;
-            printf("data: %s\n", (char*) data);
-            printf("CMD: %s\n", (char*) cmd);
             err = m_pIDSQL->initAll(cmd);
             if( err.length() ) msg(err);
         }
         else
         {
-            GString path = Helper::tempPath();
-            GString fileName = path + "PMF6_LOB2.TMP";
-            saveDataToFile(fileName);
-            GSeq <GString> fileSeq;
-            GSeq <long> lobTypeSeq;
-
-            fileSeq.add(fileName);
-            GString cmd = "UPDATE "+m_Master->currentTable()+" SET "+m_strColName+"=? " +constraint;
-            int col = m_pItem->column()-1;
-            lobTypeSeq.add(m_Master->m_pMainDSQL->sqlType(col));
-            int erc = m_pIDSQL->uploadBlob(cmd, &fileSeq, &lobTypeSeq);
-            if( erc ) msg("Failed: Error "+GString(erc)+", "+m_pIDSQL->sqlError());
-            remove(fileName);
+            loadAsLOB(constraint);
         }
+    }    
+    else if(m_iType == CT_PMF_TXT )
+    {
+        loadAsLOB(constraint);
+        m_iRunRefresh = 1;
     }
+
 //    else if(m_iType == 4 || m_iType == CT_DBCLOB || m_iType == CT_CLOB)
 //    {
 //        GString path = Helper::tempPath();

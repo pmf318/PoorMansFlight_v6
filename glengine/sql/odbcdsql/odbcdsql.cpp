@@ -69,7 +69,7 @@ extern "C" __declspec( dllexport ) void destroy(odbcDSQL* pODBCSQL)
  * CLASS
  **********************************************************/
 
-odbcDSQL::odbcDSQL(odbcDSQL  const &o)
+odbcDSQL::odbcDSQL(odbcDSQL const &o)
 {
 	m_iLastSqlCode = 0;
     m_odbcDSQLobjCounter++;
@@ -111,8 +111,11 @@ odbcDSQL::odbcDSQL(odbcDSQL  const &o)
     if( m_iReadUncommitted ) readRowData("set transaction isolation level read uncommitted");
     else readRowData("set transaction isolation level REPEATABLE READ");
 }
-
+#ifdef  QT4_DSQL
+odbcDSQL::odbcDSQL(QObject * parent)
+#else
 odbcDSQL::odbcDSQL()
+#endif
 {
     m_odbcDSQLobjCounter++;
     //m_IDSQCounter++;
@@ -259,7 +262,10 @@ GString odbcDSQL::readRowData(GString message, long maxRows,  int getLen, int ge
 	{
 		m_iLastSqlCode = ret;
 		freeStmt(m_SQLHSTMT);
-        if( m_iLastSqlCode == 100) return "SQLCode 100: No row(s) found.";
+        if( m_iLastSqlCode == 100)
+        {
+            return "SQLCode 100: No row(s) found.";
+        }
         return sqlError();
 	}
 
@@ -308,7 +314,7 @@ GString odbcDSQL::readRowData(GString message, long maxRows,  int getLen, int ge
     while (SQL_SUCCEEDED(ret = SQLFetch(m_SQLHSTMT)))
     {
         SQLLEN len = 0;
-        if( maxRows >= 0 && m_iNumberOfRows >= maxRows ) break;
+        if( maxRows > 0 && m_iNumberOfRows >= maxRows ) break;
         pRow = new GRowHdl;
         int bufLen;
         short isNull = 0;
@@ -767,7 +773,10 @@ int odbcDSQL::sqlCode()
 GString odbcDSQL::sqlError()
 {    
     deb("::sqlError: m_iLastSqlCode = "+GString(m_iLastSqlCode));
-    if( m_iLastSqlCode == 100 ) return "SQLCode 100: No row(s) found.";
+    if( m_iLastSqlCode == 100 )
+    {
+        return "SQLCode 100: No row(s) found.";
+    }
     sqlError(m_SQLHSTMT);    
     return m_strLastError;
 }

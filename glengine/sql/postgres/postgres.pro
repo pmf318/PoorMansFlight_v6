@@ -66,7 +66,7 @@ win32{
 
 #MAKEFILE=mariadb.mak
 
-DEFINES+=QT4_DSQL
+
 
 
 INCLUDEPATH += ../../inc

@@ -20,6 +20,7 @@
 
 
 
+
 #include <fstream>
 #include "pmf_pgsql_def.hpp"
 #ifdef MAKE_VC
@@ -71,10 +72,11 @@ extern "C" __declspec( dllexport ) void destroy(postgres* pODBCSQL)
  * CLASS
  **********************************************************/
 
-postgres::postgres(postgres  const &o)
+postgres::postgres(postgres const &o)
 {
     m_postgresobjCounter++;
     m_iMyInstance = m_postgresobjCounter;
+
 
     m_pGDB = o.m_pGDB;
     deb("CopyCtor start");
@@ -98,6 +100,7 @@ postgres::postgres(postgres  const &o)
     m_strPort  = o.m_strPort;
     m_strEncoding = o.m_strEncoding;
     m_strPwdCmd = o.m_strPwdCmd;
+    m_strLastError = o.m_strLastError;
 
     deb("CopyCtor, orgPort: "+GString(o.m_strPort)+", new: "+GString(m_strPort));
     m_iReadClobData = o.m_iReadClobData;
@@ -117,9 +120,15 @@ postgres::postgres(postgres  const &o)
     cs.Port = m_strPort;
     cs.Options = m_strOptions;
     cs.PwdCmd = m_strPwdCmd;
-
+    //printf("Connecting slot for instance %i\n", m_iMyInstance);
+#ifdef  QT4_DSQL
+    m_pParent = o.m_pParent;
+    m_slotName = o.m_slotName;
+    if( m_pParent) QObject::connect(this, SIGNAL(sendMessage(GString)), m_pParent, m_slotName);
+#endif
     fillReservedKeySeq();
     this->connectInternal(&cs);
+    //if( m_strPWD != o.m_strPWD ) o.m_strPWD = m_strPWD;
     deb("Copy CTor set encoding: "+o.m_strEncoding);
     //if( m_strCurrentDatabase.length() ) this->initAll("USE "+m_strCurrentDatabase);
     //!!TODO
@@ -127,9 +136,17 @@ postgres::postgres(postgres  const &o)
 //    else readRowData("set transaction isolation level REPEATABLE READ");
     deb("Copy CTor done");
 }
-
+#ifdef  QT4_DSQL
+postgres::postgres(QObject *)
+#else
 postgres::postgres()
+#endif
 {
+#ifdef  QT4_DSQL
+    m_pParent = nullptr;
+    m_slotName = nullptr;
+#endif
+
     m_postgresobjCounter++;
     m_iTruncationLimit = 500;
     m_iMyInstance = m_postgresobjCounter;
@@ -161,7 +178,9 @@ postgres::postgres()
 }
 postgres* postgres::clone() const
 {
-    return new postgres(*this);
+    //if( _pwdFromCmd.length() ) m_strPWD = _pwdFromCmd;
+    postgres * newInstance = new postgres(*this);    
+    return newInstance;
 }
 
 postgres::~postgres()
@@ -238,6 +257,7 @@ GString postgres::connectInternal(CON_SET * pCs)
     m_strOptions = pCs->Options;
     m_strPwdCmd = pCs->PwdCmd;
 
+
     GString connString = createConnectionString(pCs);
     clearPgRes();
     m_pgConn = PQconnectdb(connString);
@@ -247,6 +267,7 @@ GString postgres::connectInternal(CON_SET * pCs)
 
     if (PQstatus(m_pgConn) != CONNECTION_OK)
     {
+        if( _pwdFromCmd.length() ) pCs->PWD = _pwdFromCmd;
         m_strLastError = reconnectInternal(pCs);
         deb("::connect (ConnSet), tried reconnect, got err: "+m_strLastError);
     }
@@ -255,7 +276,7 @@ GString postgres::connectInternal(CON_SET * pCs)
         //GString err = PQerrorMessage(m_pgConn);
 
         //this->sqlErrInternal();
-        m_pgConn = NULL;
+        //m_pgConn = NULL;
         deb("::connect (ConnSet), connection failed. Status: "+GString(PQstatus(m_pgConn))+", reurning "+m_strLastError);
         return m_strLastError;
     }
@@ -264,7 +285,6 @@ GString postgres::connectInternal(CON_SET * pCs)
     if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
     return "";
 }
-
 
 
 GString postgres::connect(CON_SET * pCs)
@@ -309,6 +329,7 @@ GString postgres::reconnectInternal(CON_SET *pCS)
     PQfinish(m_pgConn);
     m_pgConn = NULL;
 
+
     GString connString = createConnectionString(pCS);
     m_pgConn = PQconnectdb(connString);
     //deb("pgconn ptr: "+GString(val));
@@ -316,6 +337,7 @@ GString postgres::reconnectInternal(CON_SET *pCS)
     {
         deb("::reconnect OK");
         printf("ConnCount: %i\n", m_postgresConnectionCounter);
+        m_strPWD = _pwdFromCmd = pCS->PWD;
         if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
         return "";
     }
@@ -323,8 +345,12 @@ GString postgres::reconnectInternal(CON_SET *pCS)
     if ( pCS->PwdCmd.length() )
     {
         GString res, err;
+        printf("Calling runSystemCmd\n");
+#ifdef  QT4_DSQL
+        emit sendMessage("Please wait: Reconncting...");
+#endif
         GStuff::runSystemCmd(pCS->PwdCmd, res, err);
-        pCS->PWD = res;
+        pCS->PWD = m_strPWD = _pwdFromCmd = res;
         deb("::reconnect, trying with pwdCMD...");
         connString = createConnectionString(pCS);
         m_pgConn = PQconnectdb(connString);
@@ -386,7 +412,6 @@ int postgres::disconnectInternal()
 GString postgres::initAllInternal(GString message, long maxRows,  int getLen, int readClobs)
 {    
     deb("::initAll, start. msg: "+message);
-
     GRowHdl * pRow;
 
     resetAllSeq();
@@ -585,6 +610,7 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
     m_strLastSqlSelectCommand = message;
     m_iNumberOfRows = 0;
     m_iLastSqlCode = 0;
+    int isTrunc = 0;
     if( !m_pgConn ) return "Not connected.";
 
     GString firstWord = message;
@@ -655,15 +681,25 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
         pRow = new GRowHdl;
         for (int j = 0; j < m_iNumberOfColumns; j++)
         {
-
+            isTrunc = 0;
             //int size = PQfsize(m_pRes, j);
             int length = PQgetlength(m_pRes, 0, j);
 
             if( PQgetisnull(m_pRes, 0, j) ) data = "NULL";
             else if( sqlType(j+1) == BYTEA_PMF ) data = "@DSQL@BLOB";
-            else if( sqlType(j+1) == TEXT_PMF && !m_iReadClobData && !columnFunctionSeq.contains(PQfname(m_pRes, j)) && length > 300) data = "@DSQL@CLOB";
+            else if( sqlType(j+1) == TEXT_PMF && !m_iReadClobData && length > 210)
+            {
+                data = "'"+GString(PQgetvalue(m_pRes, 0, j)).subString(1, 200)+"..."+"'";
+                isTrunc = 1;
+            }
+            //else if( sqlType(j+1) == TEXT_PMF && !m_iReadClobData && !columnFunctionSeq.contains(PQfname(m_pRes, j)) && length > 300) data = "@DSQL@CLOB";
             //else if( sqlType(j+1) == TEXT_PMF && !m_iReadClobData ) data = "@DSQL@CLOB";
             //else if( isXMLCol(j+1) ) data = "@DSQL@XML";
+            else if( isXMLCol(j+1) && !m_iReadClobData && length > 210 )
+            {
+                data = "'"+GString(PQgetvalue(m_pRes, 0, j)).subString(1, 200)+"..."+"'";
+                isTrunc = 1;
+            }
             else if( isNumType(j+1) ) data = PQgetvalue(m_pRes, 0, j);
             else if( sqlType(j+1) == BOOL_PMF )
             {
@@ -675,6 +711,7 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
             data = data.fromUtf8();
 #endif
             pRow->addElement(data);
+            pRow->rowElement(j+1)->isTruncated = isTrunc;
 
             if( getLen )
             {
@@ -703,6 +740,7 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
 
 GString postgres::initAll(GString message, long maxRows,  int getLen)
 {
+
 #ifndef UTF8_IN_GUI
     message = message.toUtf8();
 #endif
@@ -1272,6 +1310,11 @@ GString postgres::allPurposeFunction(GKeyVal *pKeyVal)
     {
         return exportCsvBytea(pKeyVal);
     }
+    else if( pKeyVal->hasKey("EXPORT_TO_OWN"))
+    {
+        return exportOwnFormat(pKeyVal);
+    }
+
     return "";
 }
 /*
@@ -1348,7 +1391,120 @@ void postgres::convertToBin(GString inFile, GString outFile)
     int size = sizeof(outStream);
 }
 
+GString postgres::exportOwnFormat(GKeyVal *pKeyVal)
+{
+    GString data;
+    deb("::exportOwnFormat, start");
+    GString message = pKeyVal->getValForKey("SQLCMD");
+    GString targetFile = pKeyVal->getValForKey("TARGET_FILE");
+    GString targetPath = pKeyVal->getValForKey("TARGET_PATH");
+    GString delim = pKeyVal->getValForKey("DELIM");
+    GString codePage = pKeyVal->getValForKey("CODEPAGE");
 
+    if( codePage.strip().length() )
+    {
+        GString err = this->initAll("SET CLIENT_ENCODING TO '"+codePage+"'; ");
+        if( err.length() )return err;
+    }
+
+
+    GFile trgFile(targetPath+targetFile, GF_OVERWRITE);
+    m_pRes = PQexec(m_pgConn, message);
+    if (PQresultStatus(m_pRes) == PGRES_COMMAND_OK) return "";
+    else
+    {
+        sqlError();
+        if(m_strLastError.length()) return m_strLastError;
+    }
+    m_pRes = PQexec(m_pgConn, "BEGIN");
+    if (PQresultStatus(m_pRes) != PGRES_COMMAND_OK)
+    {
+        return sqlError();
+    }
+
+
+    message = "DECLARE myCRS CURSOR FOR "+message;
+    m_pRes = PQexec(m_pgConn, message);
+    if (PQresultStatus(m_pRes) != PGRES_COMMAND_OK)
+    {
+        sqlError();
+        clearPgRes();
+        m_pRes = PQexec(m_pgConn, "END");
+        return m_strLastError;
+    }
+
+    m_pRes = PQexec(m_pgConn, "FETCH ALL in myCRS");
+    if (PQresultStatus(m_pRes) != PGRES_TUPLES_OK)
+    {
+        GString err = sqlError();
+        m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
+        m_pRes = PQexec(m_pgConn, "END");
+        return err;
+    }
+    deb("cols: "+GString(m_iNumberOfColumns));
+
+    sqlTypeSeq.removeAll();
+    int colCount = PQnfields(m_pRes);
+    GString out;
+    //Header
+    for (int i = 0; i < colCount; i++)
+    {
+        out += GString(PQfname(m_pRes, i)).strip("\"")+delim;
+        sqlTypeSeq.add(PQftype(m_pRes, i));
+    }
+
+    //Rows
+    trgFile.addLine("PMF_BASE64_Export");
+    out = "";
+    for (int i = 0; i < PQntuples(m_pRes); i++)
+    {
+        GString fullRow = "";
+        deb("::exportOwnFormat, fetching. --> Row: "+GString(i));
+        out = "";
+        for (int j = 0; j < colCount; j++)
+        {
+            deb("::exportByteArrayToFile, fetching. Col: "+GString(j));
+            if( isNumType(j+1) ) data = GString(PQgetvalue(m_pRes, i, j)).strip("'");
+            else data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
+            fullRow += GStuff::encryptToBase64(data) + DEF_DELIM;
+
+/*
+            if( isNumType(j+1) ) data = PQgetvalue(m_pRes, i, j);
+            else if( sqlType(j+1) == BOOL_PMF )
+            {
+                data = GString(PQgetvalue(m_pRes, i, j)).strip("'");
+                data = data == "t" ? "'true'" : "'false'";
+            }
+            else
+            {
+                GFile ba_file(targetPath+targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
+                data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
+                if( PQgetisnull(m_pRes, i, j) )data = "NULL";
+                ba_file.addLine(data);
+                data = targetFile+"_PMF_"+GString(i)+"_"+GString(j);
+            }
+            out += data + delim;
+*/
+        }
+        GFile ba_file(targetPath+targetFile+"_PMF_"+GString(i), GF_OVERWRITE);
+        ba_file.addLine(fullRow.stripTrailing(DEF_DELIM));
+
+        trgFile.addLine(targetPath+targetFile+"_PMF_"+GString(i));
+        /*
+        deb("::exportOwnFormat, row "+GString(i)+ " done.");
+
+        out = out.stripTrailing(delim);
+        if( linebreak) trgFile.addLineForOS(out);
+        else trgFile.addLine(out);
+        */
+        deb("::exportOwnFormat, row "+GString(i)+ " done, line added to trgFile");
+    }
+    deb("::exportOwnFormat, rows done.");
+    m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
+    m_pRes = PQexec(m_pgConn, "END");
+    return sqlError();
+
+}
 
 GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
 {
@@ -1356,11 +1512,13 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
     deb("::exportByteArrayToFile, start");
     GString message = pKeyVal->getValForKey("SQLCMD");
     GString targetFile = pKeyVal->getValForKey("TARGET_FILE");
+    GString targetPath = pKeyVal->getValForKey("TARGET_PATH");
     GString delim = pKeyVal->getValForKey("DELIM");
     GString codePage = pKeyVal->getValForKey("CODEPAGE");
     int writeHeader = pKeyVal->getValForKey("WRITE_HEADER").asInt();
     int byteaAsFile = pKeyVal->getValForKey("BYTEA_AS_FILE").asInt();
     int xmlAsFile = pKeyVal->getValForKey("XML_AS_FILE").asInt();
+    int textAsFile = pKeyVal->getValForKey("TEXT_AS_FILE").asInt();
     int exportLobs = pKeyVal->getValForKey("EXPORT_LOBS").asInt();
     int linebreak = pKeyVal->getValForKey("LINEBREAK").asInt();
 
@@ -1371,7 +1529,7 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
     }
 
 
-    GFile trgFile(targetFile, GF_OVERWRITE);
+    GFile trgFile(targetPath+"/"+targetFile, GF_OVERWRITE);
     m_pRes = PQexec(m_pgConn, message);
     if (PQresultStatus(m_pRes) == PGRES_COMMAND_OK) return "";
     else
@@ -1424,13 +1582,13 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
 
     //Rows
     GString data;
-    out = "";
+
     for (int i = 0; i < PQntuples(m_pRes); i++)
     {
-        deb("::exportByteArrayToFile, fetching. --> Row: "+GString(i));
         out = "";
         for (int j = 0; j < colCount; j++)
         {
+
             deb("::exportByteArrayToFile, fetching. Col: "+GString(j));
             data = GString(PQgetvalue(m_pRes, i, j)).strip("'");
 
@@ -1442,9 +1600,16 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
                 data = "'"+GString(PQgetvalue(m_pRes, i, j)).removeAll('\n')+"'";
                 deb("::exportByteArrayToFile, fetching. Col: "+GString(j)+ " is XML, data fetched");
             }
+            else if( simpleColType(j+1) == CT_PMF_TXT && textAsFile )
+            {
+                GFile ba_file(targetPath+targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
+                data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
+                ba_file.addLine(data);
+                data = targetFile+"_PMF_"+GString(i)+"_"+GString(j);
+            }
             else if( isXMLCol(j+1) && xmlAsFile )
             {
-                GFile ba_file(targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
+                GFile ba_file(targetPath+targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
                 data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
                 ba_file.addLine(data);
                 data = targetFile+"_PMF_"+GString(i)+"_"+GString(j);
@@ -1453,7 +1618,7 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
             {
                 //GStuff::writeHexToBinFile("'"+GString(PQgetvalue(m_pRes, i, j))+"'", targetFile+"_PMF_"+GString(i)+"_"+GString(j));
                 //data = targetFile+"_PMF_"+GString(i)+"_"+GString(j);
-                GFile ba_file(targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
+                GFile ba_file(targetPath+targetFile+"_PMF_"+GString(i)+"_"+GString(j), GF_OVERWRITE);
                 data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
                 deb("write out data: "+data+"<--");
                 ba_file.addLine(data);
@@ -1467,7 +1632,7 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
             else if( (isLOBCol(j+1) || simpleColType(j+1) == CT_CLOB) && !exportLobs ) data ="NULL";
             else data = "'"+GString(PQgetvalue(m_pRes, i, j))+"'";
 #ifndef UTF8_IN_GUI
-//            data = data.fromUtf8();
+            //            data = data.fromUtf8();
 #endif
             out += data + delim;
         }
@@ -1476,6 +1641,7 @@ GString postgres::exportCsvBytea(GKeyVal *pKeyVal)
         if( linebreak) trgFile.addLineForOS(out);
         else trgFile.addLine(out);
         deb("::exportByteArrayToFile, row "+GString(i)+ " done, line added to trgFile");
+
     }
     deb("::exportByteArrayToFile, rows done.");
     m_pRes = PQexec(m_pgConn, "CLOSE myCRS");
@@ -1579,7 +1745,7 @@ GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
     GString encCol = colName;
     if( sqlType(colName) == PSTGRS_BYTEA ) encCol = "translate(encode("+colName+",'base64'), E'\n', '')";
     if( sqlType(colName) == PSTGRS_XML )   encCol = "cast("+colName+" as text)";
-    if( sqlType(colName) == TEXT_PMF )   encCol = "cast("+colName+" as text)";
+    //if( sqlType(colName) == TEXT_PMF )   encCol = "cast("+colName+" as text)";
     cmdSeq.replaceAt(2, encCol);
     //2. rebuild cmd
     cmd = "";
@@ -1660,7 +1826,9 @@ int postgres::simpleColType(int i)
 
     if(isXMLCol(i)) return CT_XML;
     if(sqlType(i) == PSTGRS_BYTEA) return CT_BLOB;
-    if( sqlType(i) == TEXT_PMF ) return CT_CLOB;
+    //if( sqlType(i) == TEXT_PMF ) return CT_CLOB;
+    if( sqlType(i) == TEXT_PMF ) return CT_PMF_TXT;
+
     if(isNumType(i)) return CT_INTEGER;
     if(isDateTime(i)) return CT_DATE;
     return CT_STRING;
@@ -1672,7 +1840,7 @@ int postgres::isLOBCol(int i)
     switch(sqlTypeSeq.elementAtPosition(i))
     {
         case PSTGRS_BYTEA:
-        case TEXT_PMF:
+        //case TEXT_PMF:
             return 1;
     }
     return 0;
@@ -1990,10 +2158,11 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
 //          "ORDER  BY conrelid::regclass::text, contype DESC;";
 //    getIndexInfo(cmd, &indexSeq);
 
+    //This should get all foreign and primary keys
 	deb("Calling getIndexInfo, table: "+table);
-    cmd = "SELECT contype,'"+tabSchema(table)+"'::regnamespace, conrelid::regclass AS table_from, 'N/A',conname, pg_get_constraintdef(oid) FROM   pg_constraint "
-          "WHERE  contype IN ('f') AND connamespace = '"+tabSchema(table)+"'::regnamespace "
-          "and (conrelid::regclass::text = '"+table+"' OR conrelid::regclass::text = '"+tabName(table)+"') "
+    cmd = "SELECT contype,'\""+tabSchema(table)+"\"'::regnamespace, conrelid::regclass AS table_from, 'N/A',conname, pg_get_constraintdef(oid) FROM   pg_constraint "
+          "WHERE  contype IN ('f') AND connamespace = '\""+tabSchema(table)+"\"'::regnamespace "
+          "and (conrelid::regclass::text = '"+table+"' OR conrelid::regclass::text = '\""+tabName(table)+"\"') "
           "ORDER  BY conrelid::regclass::text, contype DESC";
 
     getIndexInfo(cmd, &indexSeq, table);
@@ -2008,10 +2177,11 @@ GSeq <IDX_INFO*> postgres::getIndexeInfo(GString table)
     getIndexInfo(cmd, &indexSeq);
 */
 
-	deb("Calling getIndexInfo, no table");
+    //This should get all remaining indexes
+    deb("Calling getIndexInfo for remaining info");
     cmd = "select 's', '"+tabSchema(table)+"', '', 'N/A', indexname, indexdef from pg_catalog.pg_indexes where schemaname='"+tabSchema(table)+"' and tablename='"+tabName(table)+"'";
-    getIndexInfo(cmd, &indexSeq);
-	deb("Calling getIndexInfo, no table done");
+    getIndexInfo(cmd, &indexSeq, table);
+    deb("Calling getIndexInfo for remaining info done");
 
 /*
     cmd = "select contype, schemaname, tablename, indexname, indexdef from pg_catalog.pg_indexes i "
@@ -2063,12 +2233,54 @@ void postgres::getIndexInfo(GString cmd, GSeq <IDX_INFO*> *indexSeq, GString tab
         pIdx->DeleteRule = "N/A";
         pIdx->StatsTime = "N/A";
         if( pIdx->Type == DEF_IDX_FORKEY ) pIdx->Stmt = "ALTER TABLE "+tableName+ " ADD CONSTRAINT "+this->rowElement(i, 5).strip("'")+" "+this->rowElement(i, 6).strip("'")+";";
-        else pIdx->Stmt = this->rowElement(i, 6).strip("'")+";";
+        else pIdx->Stmt = this->rowElement(i, 6).strip("'")+";";        
         indName = this->rowElement(i, 5).strip("'");
 
         addToIdxSeq(indexSeq, pIdx);
         deb("::getIndexInfo, i: "+GString(i)+", currIDx: "+GString(i)+", Name: "+pIdx->Name+", Type: "+pIdx->Type);
     }
+    //Doing this outside the loop saves a (short lived) connection instance
+    for( int i = 1; i <= indexSeq->numberOfElements(); ++i )
+    {
+        getConstraintStmt(indexSeq->elementAtPosition(i), tableName);
+    }
+}
+
+void postgres::getConstraintStmt(IDX_INFO * pIdx, GString table)
+{
+    GString cmd = "SELECT column_name FROM information_schema.key_column_usage WHERE constraint_name='"+pIdx->Name+"' "
+                  "AND table_schema='"+tabSchema(table)+"' and table_name='"+tabName(table)+"' order by ordinal_position";
+    GString err = this->initAllCrs(cmd, -1, 0);
+    if( this->numberOfRows() == 0 || err.length() ) return;
+
+    GString cols;
+    for(int  i=1; i<=(int)this->numberOfRows(); ++i )
+    {
+        cols += "\""+this->rowElement(i,1).strip('\'')+"\", ";
+    }
+    cols = cols.stripTrailing(", ");
+
+    GString stmt;
+    if( pIdx->Type == DEF_IDX_UNQ) stmt = "alter table "+table+" add constraint "+pIdx->Name+" unique ("+cols+");";
+    else if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM )
+    {
+        GString refStmt = getForeigneKeyStatement(table, pIdx->Name);
+        if( refStmt.length() ) stmt = "alter table "+table+" add constraint "+pIdx->Name+" "+refStmt+";";
+    }
+    else return;
+
+    pIdx->Stmt = stmt;
+}
+
+
+GString postgres::getForeigneKeyStatement(GString table, GString idxName)
+{
+    GString cmd = " SELECT conname, pg_catalog.pg_get_constraintdef(r.oid, true) as condef "
+    "FROM pg_catalog.pg_constraint r WHERE r.conrelid = '"+table+"'::regclass AND (r.contype = 'f' OR r.contype = 'p' ) "
+    "AND conname='"+idxName+"'";
+    this->initAllCrs(cmd, -1, 0);
+    if( !this->numberOfRows() ) return "";
+    return this->rowElement(1,2).strip("'");
 }
 
 void postgres::getIndexInfoExtended(GString cmd, GSeq <IDX_INFO*> *indexSeq, GString tableName)
@@ -2721,6 +2933,16 @@ void postgres::clearPgRes()
     m_pRes = NULL;
 }
 
+bool postgres::isColFunction(GString in)
+{
+    for(int i = 1; i <= columnFunctionSeq.numberOfElements(); ++i )
+    {
+        GString msg = "IN: "+in+"test: "+columnFunctionSeq.elementAtPosition(i);
+        if(in.upperCase() == columnFunctionSeq.elementAtPosition(i).upperCase() ) return true;
+    }
+    return false;
+}
+
 void postgres::fillReservedKeySeq()
 {
     columnFunctionSeq.removeAll();
@@ -2745,6 +2967,8 @@ void postgres::fillReservedKeySeq()
     columnFunctionSeq.add("initcap");
     columnFunctionSeq.add("left");
     columnFunctionSeq.add("lpad");
+    columnFunctionSeq.add("min");
+    columnFunctionSeq.add("max");
     columnFunctionSeq.add("ltrim");
     columnFunctionSeq.add("md5");
     columnFunctionSeq.add("quote_ident");
@@ -2773,6 +2997,15 @@ void postgres::fillReservedKeySeq()
  *
  *****************************************************************/
 #ifdef  QT4_DSQL
+void postgres::connectSlot(QObject * pPmf, const char* slotName)
+{
+    m_slotName = slotName;
+    m_pParent  = pPmf;
+    //printf("connectSlot called, connecting slot for instance %i OK\n", m_iMyInstance);
+    QObject::connect(this, SIGNAL(sendMessage(GString)), pPmf, slotName);
+    //QObject::connect(this, &DSQLPlugin::sendMessage, pPmf, slotName);
+}
+
 GString postgres::getIdenticals(GString table, QWidget*, QListWidget *, short )
 {
 

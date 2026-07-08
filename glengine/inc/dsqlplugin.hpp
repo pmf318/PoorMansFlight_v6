@@ -46,6 +46,9 @@ extern GString m_strDSQLPluginPath;
 #define PluginMissing 1
 #define PluginNotLoadable 2
 
+
+
+
 typedef struct _PLGIN{
     GString Type;
     GString PluginName;
@@ -58,6 +61,10 @@ typedef struct _PLGIN{
   class DSQLPlugin  : IDSQL
 #endif
 {
+#ifdef  QT4_DSQL
+    Q_OBJECT
+#endif
+
 private:
     #ifdef MAKE_VC
         HINSTANCE dsqlHandle;
@@ -87,6 +94,7 @@ private:
     int callLoader(GString dbName, GString file = "");
     void deb(GString msg);
     int setPathEnvironment();
+
     static PLUGIN_DATA *createPlgData(GString type, GString plgName);
     GString m_strDBTypeName;
     int m_iPluginLoaded;
@@ -95,11 +103,11 @@ private:
     int m_iLoadError;
     GDebug * m_pGDeb;
 
-
-
 public:
-   VCExport   DSQLPlugin(GString dbTypeName, GString file = "");
-   VCExport   DSQLPlugin(const DSQLPlugin& plg);
+
+
+   VCExport  DSQLPlugin(GString dbTypeName, GString file = "", QObject *parent = nullptr);
+   VCExport  DSQLPlugin(DSQLPlugin const& pl);
    VCExport   DSQLPlugin& operator= (DSQLPlugin const& in);
    VCExport   ~DSQLPlugin();
 
@@ -125,6 +133,7 @@ public:
    //VCExport const IDSQL& operator=( const IDSQL& f );
    VCExport GString connect(GString db, GString uid, GString pwd, GString host = "", GString port = "") ;
    VCExport GString connect(CON_SET * pCs);
+
    VCExport int disconnect();
    VCExport GString initAll(GString message, long maxRows = -1, int getLen = 0);
    VCExport int commit();
@@ -193,9 +202,6 @@ public:
    VCExport int  deleteTable(GString tableName);
    VCExport long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
 
-   #ifdef  QT4_DSQL
-   VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
-   #endif
    VCExport GString fillChecksView(GString table, int showRaw = 0);
    VCExport int forceApp(int appID);
    VCExport void setCLOBReader(short readCLOBData );
@@ -249,6 +255,18 @@ public:
     VCExport GString tabName(GString table);
     VCExport GString context(GString table);
     VCExport GString serverVersion();
+
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject * pPmf, const char* slotName);
+    signals:
+      void sendMessage(GString s);
+#endif
+
 };
 #endif
 

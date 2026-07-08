@@ -64,7 +64,7 @@ void AddDatabaseHost::CreateDisplay(int mode)
     m_pPwdLE = new QLineEdit(this);
     m_pPwdCmdLE = new QLineEdit(this);
     m_pPwdLE->setEchoMode(QLineEdit::Password);
-    m_pReconnectTimeLE = new QLineEdit(this);
+    //m_pReconnectTimeLE = new QLineEdit(this);
     int row = 0;
 
 //    grid->addWidget(new QLabel("You can also set a command to generate a Password", this), row, 0, 1, 3);
@@ -146,16 +146,18 @@ void AddDatabaseHost::CreateDisplay(int mode)
 #else
         m_pPwdCmdLE->setPlaceholderText("[Path to]/myCommand myParam1 myParam2 ...");
 #endif
+        /*
         row++;
         grid->addWidget(new QLabel("Timeout: ", this), row, 0);
         grid->addWidget(m_pReconnectTimeLE, row, 1, 1, 4);
         m_pReconnectTimeLE->setPlaceholderText("Automatic reconnect after n minutes. 0: No reconnect");
         //grid->addWidget(new QLabel("Reconnect after n seconds ", this), row, 2, 1, 1);
+        */
     }
     else
     {
         m_pPwdCmdLE->hide();
-        m_pReconnectTimeLE->hide();
+        //m_pReconnectTimeLE->hide();
     }
 
     m_infoLBL = new QLabel("", this);

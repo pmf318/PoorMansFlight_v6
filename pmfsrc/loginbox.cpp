@@ -192,7 +192,7 @@ LoginBox::LoginBox( GDebug *pGDeb, QWidget* parent ): QDialog(parent)
     initBox();
     resize( 270, 180 );
     QWidget * host = parent; //this->parentWidget();
-    QRect hostRect = host->geometry();
+    //QRect hostRect = host->geometry();
     //this->move(hostRect.center() - this->rect().center());
 }
 

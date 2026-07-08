@@ -42,6 +42,7 @@ typedef struct {
     GString delim;
     int byteaAsFile;
     int xmlAsFile;
+    int textAsFile;
     int header;
 } IMPORT_PARAMS;
 
@@ -51,6 +52,9 @@ enum IMPORT_TYPE
     IMP_FILE_IXF,
     IMP_FILE_DEL,
     IMP_FILE_WSF,
+    IMP_FILE_PSQL_OWN,
+    IMP_FILE_CSV,
+    IMP_FILE_MARIADB,
     IMP_FILE_UNKNOWN
 };
 
@@ -95,7 +99,7 @@ public:
     void startDB2Import();
     void startDB2CsvImport();
     void startPGSQLImport();
-    void startCsvImport();
+    void startCsvImport(IMPORT_TYPE impType);
     void setImportTypeFromFileType(GString file);
     GString setFilesToImport(GSeq<GString> fileSeq);
     void setGDebug(GDebug * pGDeb){ m_pGDeb = pGDeb; }
@@ -143,20 +147,24 @@ private:
     int resetGeneratedCols();
     int m_iHideSysTables;
     int hasGeneratedColumns();
-    GString createPgsqlCsvInsertCmd(PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile);
+
+    GString createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line, GString path);
+    GString createPgsqlCsvInsertCmd(GString path, PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile, int textAsFile);
+
     GString createDb2CsvInsertCmd(PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile);
     void writeLog(GString msg);
-    int loadFileIntoBuf(GString fileName, char* fileBuf, int *size);
-    int loadFileIntoBuf(GString fileName, GString* data);
+    int loadFileIntoBuf(GString fileName, char* fileBuf, int* size);
+    int loadFileIntoBuf(GString fileName, GString path, GString* data);
     int runCsvChecks(PmfTable * pmfTable, GString line, GString delim);
-    void runSqlInserts(GFile *fIn, PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header);
-    void runSqlInserts();
+    void startMariadbImport();
+//    void runSqlInserts(GFile *fIn, PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header);
+//    void runSqlInserts(IMPORT_TYPE type);
     void deb(GString fnName, GString txt);
 
     GString iSchema;
     QPushButton * ok, * cancel, *getFileB, *delLog;
     QButtonGroup * formGroup, * typeGroup, *actionGroup;
-    QRadioButton * ixfRB, *delRB, *wsfRB, *crtRB, *insRB, *updRB, *replRB, *repCrRB, *importRB, *loadRB, *csvRB;
+    QRadioButton * ixfRB, *delRB, *wsfRB, *crtRB, *insRB, *updRB, *replRB, *repCrRB, *importRB, *loadRB, *csvRB, *psqlRB;
     QRadioButton *resetAllRB, *resetNoneRB, *resetAskRB;
     QPushButton * optionsB;
     QListWidget* tableLB;

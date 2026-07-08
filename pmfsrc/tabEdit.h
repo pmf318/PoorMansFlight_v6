@@ -173,7 +173,7 @@ public:
     GString updateLargeXML(QTableWidgetItem * pItem, GString pathToXML);
     GString createSelectForThisItem(QTableWidgetItem* pItem, GSeq <GString> *unqColSeq = NULL, GString castType = "");
     GString createConstraintForThisItem(QTableWidgetItem* pItem);
-    GString createFullConstraint(int row, GSeq<GString> *unqCols);
+    GString createFullConstraint(QTableWidgetItem* pItem, GSeq<GString> *unqCols);
 	void setGDebug(GDebug * gd);
     int writeDataToFile(QTableWidgetItem* pItem, GString file, int* outSize);
     int writeDataToFile(GString file, int * outSize);

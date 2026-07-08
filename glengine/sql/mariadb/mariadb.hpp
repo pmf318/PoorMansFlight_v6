@@ -63,6 +63,9 @@ class mariaDBExp_Imp mariaDB
 class mariaDB : public IDSQL
         #endif
 {
+#ifdef  QT4_DSQL
+    Q_OBJECT
+#endif
 
     class RowData
     {
@@ -130,8 +133,6 @@ private:
     int writeToFile(GString fileName, char** buf, int len);
     int handleLobsAndXmls(int col, GString * out, int getFullXML, short* isNull);
 
-    void createIndexRow(QTableWidget *pWdgt, int row,
-                        GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
     int getIdentityColParams(GString table, int *seed, int * incr);
 
     void setSimpleColType(enum_field_types type);
@@ -149,10 +150,14 @@ public:                              // Public section
     //VCExport mariaDB(mariaDB & aODBC);
     //VCExport mariaDB &operator=(mariaDB aODBC);
 
-
+#ifdef  QT4_DSQL
+    VCExport mariaDB(QObject *parent = nullptr);
+#else
     VCExport mariaDB();
+#endif
+
     VCExport ~mariaDB();
-    VCExport mariaDB(mariaDB const & o);
+    VCExport mariaDB(mariaDB const& o);
     VCExport mariaDB* clone() const;
 
 
@@ -247,11 +252,6 @@ public:                              // Public section
     long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
 
 
-#ifdef  QT4_DSQL
-    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
-    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
-    VCExport void writeToLB(QListWidget * pLB, GString message);
-#endif
 
 
     VCExport int forceApp(int appID){ PMF_UNUSED(appID);return -1;}
@@ -301,7 +301,22 @@ public:                              // Public section
     VCExport GString tabName(GString table);
     VCExport GString context(GString table);
     VCExport GString serverVersion( );
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    void createIndexRow(QTableWidget *pWdgt, int row,
+                        GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
 
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject *, const char* ){}
+    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
+    VCExport void writeToLB(QListWidget * pLB, GString message);
+
+    signals:
+      void sendMessage(GString s);
+#endif
 };
 
 #endif

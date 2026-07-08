@@ -473,7 +473,7 @@ int GSocket::recv ( GString * data )
 int GSocket::connect ( GString host, int port, int timeoutSec, int timeOutUSec )
 {
 	#ifdef MAKE_VC
-	return connectWin ( host, port, timeoutSec, timeOutUSec );	
+	return connectLin ( host, port, timeoutSec, timeOutUSec );	
 	#else
     return connectLin ( host, port, timeoutSec, timeOutUSec );
 	#endif
@@ -481,6 +481,7 @@ int GSocket::connect ( GString host, int port, int timeoutSec, int timeOutUSec )
 
 int GSocket::connectWin ( GString host, int port, int timeoutSec, int timeOutUSec )
 {
+	
 	int rc = 0;
 	#ifdef MAKE_VC //Windows
 	deb("Connect (WIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
@@ -537,17 +538,24 @@ int GSocket::connectWin ( GString host, int port, int timeoutSec, int timeOutUSe
 //    if (setsockopt (m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char *)&Timeout, sizeof(Timeout)) < 0) return 2;
 //    if (setsockopt (m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&Timeout,  sizeof(Timeout)) < 0) return 3;
 
-    fd_set Write, Err;
+    fd_set Read, Write, Err;
     FD_ZERO(&Write);
     FD_ZERO(&Err);
+	FD_ZERO(&Read);
+	FD_SET(m_Socket, &Read);
     FD_SET(m_Socket, &Write);
     FD_SET(m_Socket, &Err);
 
     // check if the socket is ready
-    select(0,NULL,&Write,&Err,&Timeout);			
+    iResult = select(0,&Read,&Write,&Err,&Timeout);			
+	deb("select error: "+GString( iResult)+", getLastErr: "+GString(WSAGetLastError()));
+	
+    if(FD_ISSET(m_Socket, &Read)) deb("READ socket is connected");
+	else deb("READ socket is not connected");
+	
     if(FD_ISSET(m_Socket, &Write)) 
-    {	
-		deb("socket is connected");
+	{	
+		deb("WRITE socket is connected");
         return 0;
     }	
 	else closesocket(m_Socket);
@@ -558,13 +566,22 @@ int GSocket::connectWin ( GString host, int port, int timeoutSec, int timeOutUSe
 
 int GSocket::connectLin ( GString host, int port, int timeoutSec, int timeOutUSec )
 {
-	#ifndef MAKE_VC	//Linux
 	deb("Connect start");
     deb("Connect (LIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
 	struct addrinfo aiHints, *rp;
 	struct addrinfo *aiList = NULL;
     int retVal, rc;
 
+#ifdef MAKE_VC //Windows
+deb("Connect (WIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
+WSADATA wsaData;
+int iResult = WSAStartup(MAKEWORD(2, 2), &wsaData);
+if ( iResult != NO_ERROR )
+{
+    deb("WSAStartup Err: "+GString(iResult));
+    return 1;
+}
+#endif
 	memset(&aiHints, 0, sizeof(aiHints));
 	/* OK
 	aiHints.ai_family = AF_INET;
@@ -580,6 +597,10 @@ int GSocket::connectLin ( GString host, int port, int timeoutSec, int timeOutUSe
         deb("getAddrInfo failed, erc: "+GString(retVal));
         return 1;
     }
+#ifdef MAKE_VC
+	timeoutSec *= 1000;
+#endif
+
     for (rp = aiList; rp != NULL; rp = rp->ai_next)
     {
 		
@@ -602,7 +623,7 @@ int GSocket::connectLin ( GString host, int port, int timeoutSec, int timeOutUSe
         {
              //perror("socket error(2)");
              //Not sure about bind...
-            //::bind(m_Socket, rp->ai_addr, rp->ai_addrlen);
+            ::bind(m_Socket, rp->ai_addr, rp->ai_addrlen);
             //perror("socket error(3)");
             int optval = 1;
             setsockopt ( m_Socket, SOL_SOCKET, SO_REUSEADDR, ( const char* ) &optval, sizeof ( optval ) );
@@ -616,12 +637,21 @@ int GSocket::connectLin ( GString host, int port, int timeoutSec, int timeOutUSe
 		}
         else
         {
+            deb("Got rc "+GString(rc)+", closing socket");
+#ifdef MAKE_VC
+			closesocket(m_Socket);
+			//Better not do that:
+			//WSACleanup();
+#else
             close(m_Socket);
+#endif		
+            deb("Socket closed");
         }
 	}
+    deb("freeing aiList...");
 	freeaddrinfo(aiList);
+    deb("freeing aiList...Done");
 	if ( !rp ) return 2;
-	#endif //Linux
 	return 0;
 /*******	
     struct addrinfo hints;

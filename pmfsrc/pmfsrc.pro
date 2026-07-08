@@ -41,7 +41,7 @@ unix{
 PMF_VERSION = $$(PMF_BLD_VER)
 #message(Building $$PMF_VERSION)
 isEmpty(PMF_VERSION){
-        PMF_VERSION=6010
+        PMF_VERSION=6012
 }
 
 

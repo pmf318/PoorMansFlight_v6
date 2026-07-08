@@ -144,12 +144,13 @@ TabEdit::TabEdit(Pmf* pPMF, QWidget* parent, int tabIndex, GDebug *pGDeb, int us
     }
     else contextCB = NULL;
 
+    m_iTabID = tabIndex;
     deb(__FUNCTION__, "ctor (1)");
     m_qTabWDGT = (QTabWidget*)parent;
     m_qTabWDGT->setTabsClosable(true);
 
     m_pPMF = pPMF;
-    m_iTabID = tabIndex;
+
     m_mainGrid = new QGridLayout(this);
 
 
@@ -585,6 +586,7 @@ void TabEdit::setVHeader(int full)
     #endif    
     mainWdgt->setColumnHidden(0, true);
     mainWdgt->setColumnHidden(1, true);
+
     mainWdgt->setUpdatesEnabled(true);
     mainWdgt->blockSignals( false );
     //mainWdgt->setSortingEnabled(false);
@@ -1536,21 +1538,23 @@ GString TabEdit::deleteThisRow(long pos, DSQLPlugin * pDSQL, GSeq<GString> *unqC
     if( unqDel.length() )cmd = "DELETE FROM "+currentTable() + unqDel;
     else
     {
+        int row;
         cmd = "DELETE FROM "+currentTable()+" WHERE ";
         for( unsigned int i = 1; i <= m_pMainDSQL->numberOfColumns(); ++ i )
         {
             item = mainWdgt->item(pos, i+1);
             if( !item ) break;
+            row = mainWdgt->item(item->row(), 0)->text().toLong();
             val = getItemText(item);
-            pDSQL->convToSQL(val);
             col = wrap(m_pMainDSQL->hostVariable(i));
 
             if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  || m_pMainDSQL->isXMLCol(i)
-                    || m_pMainDSQL->isTruncated(pos+1, i) ) continue;
+                    || m_pMainDSQL->isTruncated(row, i) ) continue;
             //Assumption: LONG data types cannot be part of UNQ/PRIM keys
             if( m_pMainDSQL->isLongTypeCol(i) && unqCols->numberOfElements()>0 ) continue;
             if( m_pMainDSQL->simpleColType(i) == CT_GRAPHIC && unqCols->numberOfElements()>0 ) continue;
 
+            pDSQL->convToSQL(val);
             if( val == "NULL")cmd += col + " IS NULL AND ";
             else if( m_pMainDSQL->isForBitCol(i) >= 3 ) cmd += col + "=x"+ val + " AND ";
             else cmd += col + "="+ val + " AND ";
@@ -2053,6 +2057,8 @@ void TabEdit::readColumnDescription(GString table)
 {
     deb(__FUNCTION__, "start");
     DSQLPlugin * qDSQL = new DSQLPlugin(*m_pMainDSQL);
+    //What?
+    //if( qDSQL->sqlError().length() ) msg(qDSQL->sqlError());
     m_colDescSeq.deleteAll();
     deb(__FUNCTION__, " for table "+table);
     qDSQL->getColSpecs(table, &m_colDescSeq);
@@ -2073,7 +2079,7 @@ void TabEdit::initDSQL(long maxRows)
     m_pMainDSQL->setReadUncommitted(isChecked(_READUNCOMMITTED));
     m_pMainDSQL->setCharForBit(m_pPMF->charForBit());
 
-    m_pMainDSQL->setCLOBReader(isChecked(_EXPANDCLOBDATA));
+    //m_pMainDSQL->setCLOBReader(isChecked(_EXPANDCLOBDATA));
 
     //m_pMainDSQL->setCLOBReader(1);
     int useStaticData = 0;
@@ -2092,7 +2098,7 @@ void TabEdit::initDSQL(long maxRows)
         deb(__FUNCTION__, "initialising...");
         m_gstrSqlErr = m_pMainDSQL->initAll(m_gstrSQLCMD, maxRows);
         m_pMainDSQL->setCLOBReader(0);
-        printf("m_gstrSQLCMD: \n", (char*) m_gstrSQLCMD);
+        //printf("m_gstrSQLCMD: \n", (char*) m_gstrSQLCMD);
         deb(__FUNCTION__, "initialised, err: "+m_gstrSqlErr);
     }
 
@@ -2270,7 +2276,7 @@ void TabEdit::showData()
     }
     mainWdgt->setRowCount(i);
     createEmptyRow(); //This will increment rowCount
-
+/*
     //Hide first two columns
     mainWdgt->setColumnWidth(0, 1);
     #if QT_VERSION >= 0x050000
@@ -2280,7 +2286,7 @@ void TabEdit::showData()
     #endif
     //mainWdgt->setColumnHidden(0, true);
     mainWdgt->setColumnHidden(1, true);
-
+*/
     setVHeader();
 
     mainWdgt->setUpdatesEnabled(true);
@@ -2746,9 +2752,11 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
         pDSQL->convToSQL(oldVal);
 
         if( !newVal.strip().length() ) newVal = "NULL";
+
+
         if( newVal.subString(1, 6) == "@DSQL@" ) continue;
         //if( m_pMainDSQL->isXMLCol(i) && !cellDataChanged(pItem) )  continue;
-        if( m_pMainDSQL->isTruncated(row, i)) continue;
+        //if( m_pMainDSQL->isTruncated(row, i)) continue;
         //Assumption: LONG data types cannot be part of UNQ/PRIM keys
         if( m_pMainDSQL->isLongTypeCol(i) && !cellDataChanged(pItem) && tableHasUniqueKey ) continue;
         if( m_pMainDSQL->simpleColType(i) == CT_GRAPHIC && !cellDataChanged(pItem) && tableHasUniqueKey ) continue;
@@ -2775,6 +2783,8 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
         //WHERE CLAUSE
         deb(__FUNCTION__, "col "+GString(i)+": oldVal: "+GString(oldVal)+", isXml: "+GString(m_pMainDSQL->isXMLCol(i))+", isLob: "+GString(m_pMainDSQL->isLOBCol(i)+", isTrunc: "+GString(m_pMainDSQL->isTruncated(pos, i))+", isLong: "+GString(m_pMainDSQL->isLongTypeCol(i))+", isGraph: "+GString(m_pMainDSQL->simpleColType(i) == CT_GRAPHIC)));
         if( oldVal.subString(1, 6) == "@DSQL@" || m_pMainDSQL->isXMLCol(i) || m_pMainDSQL->isLOBCol(i)) continue;
+        if( m_pMainDSQL->isTruncated(row, i)) continue;
+        if( m_pMainDSQL->simpleColType(i) == CT_PMF_TXT) continue;
 
         if( GString(oldVal).upperCase() == "NULL" ) oldVal = " IS NULL ";
         else if( m_pMainDSQL->isForBitCol(i) >= 3 && GString(oldVal).upperCase() != "NULL" ) oldVal = "="+Helper::formatForHex(m_pMainDSQL, oldVal);
@@ -5118,7 +5128,8 @@ GString TabEdit::createConstraintForThisItem(QTableWidgetItem* pItem)
 {
     deb(__FUNCTION__, "start");
     if( !pItem ) return "";
-    int row = pItem->row();
+
+    int row = mainWdgt->item(pItem->row(), 0)->text().toLong();
     GString val, col;
     GString cmd = " WHERE ";
 
@@ -5126,12 +5137,12 @@ GString TabEdit::createConstraintForThisItem(QTableWidgetItem* pItem)
     {
         col = wrap(m_pMainDSQL->hostVariable(i)); //HostVariable, i.e. columnName
         //Remember: There are 2 invisible columns!
-        val = getItemText( mainWdgt->item(row, i+1));
+        val = m_pMainDSQL->rowElement(row, i);
         if( m_pMainDSQL->isForBitCol(i) >= 3 && val != "NULL" ) val = Helper::formatForHex(m_pMainDSQL, val);
         m_pMainDSQL->convToSQL(val);
         if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  ||
-                m_pMainDSQL->isTruncated(row+1, i) || m_pMainDSQL->isXMLCol(i)
-                || m_pMainDSQL->isLongTypeCol(i) ||  m_pMainDSQL->simpleColType(i) == CT_GRAPHIC) continue;
+                m_pMainDSQL->isTruncated(row, i) || m_pMainDSQL->isXMLCol(i)
+                || m_pMainDSQL->isLongTypeCol(i) ||  m_pMainDSQL->simpleColType(i) == CT_GRAPHIC ) continue;
         if( val == "NULL") cmd += col + " IS NULL AND ";
         //else if( m_pMainDSQL->isForBitCol(i) >= 3 ) val = "="+formatForHex(m_pMainDSQL, val);
         else cmd += col + "=" + val +" AND ";
@@ -5141,26 +5152,27 @@ GString TabEdit::createConstraintForThisItem(QTableWidgetItem* pItem)
     return cmd;
 }
 
-GString TabEdit::createFullConstraint(int row, GSeq<GString> *unqCols)
+GString TabEdit::createFullConstraint(QTableWidgetItem* pItem, GSeq<GString> *unqCols)
 {
+
+    int row = mainWdgt->item(pItem->row(), 0)->text().toLong();
+
     GString cmd = " WHERE ";
-    GString val, col;
+    GString col;
     for( unsigned int i = 1; i <= m_pMainDSQL->numberOfColumns(); ++ i )
     {
-        val = mainWdgt->item(row, i+1)->text();
-        m_pMainDSQL->convToSQL(val);
+        GString stored = m_pMainDSQL->rowElement(row, i);
         col = wrap(m_pMainDSQL->hostVariable(i)); //HostVariable, i.e. columnName
-
-        if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  || m_pMainDSQL->isXMLCol(i) ||
-                m_pMainDSQL->isTruncated(row+1, i) ) continue;
+        if( !stored.strip().length() || stored.subString(1, 6) == "@DSQL@"  || m_pMainDSQL->isXMLCol(i) ||
+                m_pMainDSQL->isTruncated(row, i) ) continue;
         //Assumption: LONG data types cannot be part of UNQ/PRIM keys
         if( unqCols != NULL)
         {
             if( m_pMainDSQL->isLongTypeCol(i) ||  m_pMainDSQL->simpleColType(i) == CT_GRAPHIC) continue;
         }
-        if( val == "NULL")cmd += col + " IS NULL AND ";
-        else if( m_pMainDSQL->isForBitCol(i) >= 3 ) cmd += col + "="+Helper::formatForHex(m_pMainDSQL, val)+" AND ";
-        else cmd += col + "="+ val + " AND ";
+        if( stored == "NULL")cmd += col + " IS NULL AND ";
+        else if( m_pMainDSQL->isForBitCol(i) >= 3 ) cmd += col + "="+Helper::formatForHex(m_pMainDSQL, stored)+" AND ";
+        else cmd += col + "="+ stored + " AND ";
     }
     cmd = cmd.stripTrailing(" AND ");
     return cmd;
@@ -5184,9 +5196,9 @@ GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq 
     if( unqCols->numberOfElements() == 0 ) return "";
 
     deb(__FUNCTION__, "have UNQ cols.");
-    int row = pItem->row(), colNr;
     GString val, col;
     GString cmd = "";
+    int colNr;
 
     int rowNr = GString( mainWdgt->item(pItem->row(), 0 )->text()).asInt();
 
@@ -5202,7 +5214,7 @@ GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq 
         if( m_pMainDSQL->isForBitCol(colNr) >= 3 && val != "NULL" ) val = Helper::formatForHex(m_pMainDSQL, val);
         m_pMainDSQL->convToSQL(val);
         if( !val.strip().length() || val.subString(1, 6) == "@DSQL@"  ||
-                m_pMainDSQL->isTruncated(row+1, colNr) || m_pMainDSQL->isXMLCol(colNr)
+                m_pMainDSQL->isTruncated(rowNr, colNr) || m_pMainDSQL->isXMLCol(colNr)
                 ||  m_pMainDSQL->simpleColType(colNr) == CT_DBCLOB
                 || m_pMainDSQL->isLongTypeCol(colNr) ) continue;
         if( val == "NULL") cmd += col + " IS NULL AND ";
@@ -5250,7 +5262,7 @@ int TabEdit::writeDataToFile(QTableWidgetItem* pItem, GString file, int * outSiz
 
     GString constraint = createUniqueColConstraintForItem(pItem,&unqColSeq);
     if( constraint.length() ) cmd += constraint;
-    else cmd += createFullConstraint(pItem->row(), &unqColSeq);
+    else cmd += createFullConstraint(pItem, &unqColSeq);
 
 
     deb(__FUNCTION__, "CMD: "+cmd+", calling descrToFile");

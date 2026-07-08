@@ -123,7 +123,10 @@
   class odbcDSQL : public IDSQL
 #endif
 {
-	
+#ifdef  QT4_DSQL
+    Q_OBJECT
+#endif
+
     class RowData
     {
         private:
@@ -199,8 +202,7 @@
 
 
 
-      void createIndexRow(QTableWidget *pWdgt, int row,
-      GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
+
       int getIdentityColParams(GString table, int *seed, int * incr);
 	  void errorState(SQLHSTMT hstmt);
 
@@ -218,8 +220,12 @@
     //VCExport ODBCDSQL(ODBCDSQL & aODBC);
     //VCExport ODBCDSQL &operator=(ODBCDSQL aODBC);
 
-
+#ifdef  QT4_DSQL
+    VCExport odbcDSQL(QObject *parent= nullptr);
+#else
     VCExport odbcDSQL();
+#endif
+
     VCExport ~odbcDSQL();
     VCExport odbcDSQL(odbcDSQL const & o);
     VCExport odbcDSQL* clone() const;
@@ -316,11 +322,6 @@
      long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
 
 
-    #ifdef  QT4_DSQL
-    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
-	VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);	
-    VCExport void writeToLB(QListWidget * pLB, GString message);
-    #endif
 
 
     VCExport int forceApp(int appID){ PMF_UNUSED(appID);return -1;}
@@ -370,6 +371,20 @@
     VCExport GString tabName(GString table);
     VCExport GString context(GString table);
     VCExport GString serverVersion( );
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    void createIndexRow(QTableWidget *pWdgt, int row, GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
+    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
+    VCExport void writeToLB(QListWidget * pLB, GString message);
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject *, const char* ){}
+    signals:
+      void sendMessage(GString s);
+#endif
+
   };
 
 #endif

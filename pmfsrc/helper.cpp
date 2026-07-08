@@ -640,6 +640,13 @@ GString Helper::formatItemText(DSQLPlugin * pDSQL, QTableWidgetItem * pItem)
     text = pItem->text();
 #endif
     if( !text.length() ) return "NULL";
+    /*
+    if( !text.length() || text == "NULL")
+    {
+        if( pDSQL->getDBType() == ODBCDB::MARIADB ) return "'NULL'";
+        else return "NULL";
+    }
+*/
 
     if( text == "?" )
     {

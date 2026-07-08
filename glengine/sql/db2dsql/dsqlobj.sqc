@@ -157,18 +157,24 @@ extern "C" void destroy(dsqlobj* pDSQLOBJ)
 * 3: Give fieldData as HEX (default), application may need to revert data to BIN on INS,UPD,DEL
 *
 *********************************************/
-dsqlobj::dsqlobj(short commit, short setEmbrace, short charForBit) ///: IDSQL(commit, setEmbrace, charForBit)
+//dsqlobj::dsqlobj(short commit, short setEmbrace, short charForBit) ///: IDSQL(commit, setEmbrace, charForBit)
+
+#ifdef  QT4_DSQL
+dsqlobj::dsqlobj(QObject *)
+#else
+dsqlobj::dsqlobj()
+#endif
 {
-    iEmbrace         = setEmbrace;
+    iEmbrace         = 1;
     iNumberOfRows    = 0;
     iNumberOfColumns = 0;
     iStop            = 0;
-    iCommit          = commit;
+    iCommit          = 1;
     iErrCode         = 0;
     iCost            = 0;
     _stopThread      = 0;
     m_iReadCLOBs     = 1;
-    m_iCharForBit    = charForBit;
+    m_iCharForBit    = 3;
 
     m_iTruncationLimit = 32700;
     m_iGetResultAsHEX = 0;
@@ -185,7 +191,7 @@ dsqlobj::dsqlobj(short commit, short setEmbrace, short charForBit) ///: IDSQL(co
 * CopyConstructor
 *********************************************/
 
-dsqlobj::dsqlobj( dsqlobj const & aDSQL) //: IDSQL(aDSQL)
+dsqlobj::dsqlobj( dsqlobj const& aDSQL) //: IDSQL(aDSQL)
 {
     m_dsqlobjCounter++;
     //m_IDSQCounter++;
@@ -222,7 +228,11 @@ dsqlobj::dsqlobj( dsqlobj const & aDSQL) //: IDSQL(aDSQL)
     m_strCltEnc = aDSQL.m_strCltEnc;
     m_iReadUncommitted = aDSQL.m_iReadUncommitted;
     m_strLastSqlSelectCommand = aDSQL.m_strLastSqlSelectCommand;
-
+#ifdef  QT4_DSQL
+    m_pParent = aDSQL.m_pParent;
+    m_slotName = aDSQL.m_slotName;
+    if( m_pParent) QObject::connect(this, SIGNAL(sendMessage(GString)), m_pParent, m_slotName);
+#endif
     tm("CopyCTor");
     /*
   unsigned int i, j;
@@ -454,7 +464,6 @@ void dsqlobj::setAutoCommmit(int commit)
 //*************************************************************************
 GString dsqlobj::initAll(GString message, long maxLines, int getLen )
 {
-
     /************
 EXEC SQL PREPARE stat3 FROM :stmt;
 EXEC SQL DECLARE CRS3 CURSOR FOR stat3;
@@ -2278,6 +2287,14 @@ GString dsqlobj::fillChecksView(GString table, int showRaw)
 /*************************************************************************
 * Overloaded for QT4. The QT3 variant is below.
 */
+void dsqlobj::connectSlot(QObject * pPmf, const char* slotName)
+{
+    m_slotName = slotName;
+    m_pParent  = pPmf;
+    printf("connectSlot called, connecting slot for instance %i OK\n", m_iMyInstance);
+    QObject::connect(this, SIGNAL(sendMessage(GString)), pPmf, slotName);
+}
+
 GString dsqlobj::getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel)
 {
     GString message = "SELECT * FROM "+table;

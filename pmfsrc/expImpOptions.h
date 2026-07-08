@@ -51,14 +51,16 @@ class ExpImpOptions : public QDialog
         TYP_LOB,
         TYP_ALL,
         TYP_LOAD,
-        TYP_CSV
+        TYP_CSV,
+        TYP_MARIA
     };
     enum Mode
     {
         MODE_EXPORT,
         MODE_IMPORT,
         MODE_LOAD,
-        MODE_LOAD_HADR
+        MODE_LOAD_HADR,
+        MODE_MARIADB
     };
 
 	Q_OBJECT

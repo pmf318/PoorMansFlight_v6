@@ -65,7 +65,6 @@ win32{
 
 #MAKEFILE=pgsqlcli.mak
 
-DEFINES+=QT4_DSQL
 
 
 INCLUDEPATH += ../../inc

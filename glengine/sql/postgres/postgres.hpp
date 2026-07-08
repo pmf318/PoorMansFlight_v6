@@ -61,7 +61,7 @@
 #define PSTGRS_ANON_TYPE    1313
 #define PSTGRS_ANON_COL     "?column?"
 
-
+static GString _pwdFromCmd;
 // ******************************* CLASS **************************** //
 
 #ifdef postgres
@@ -70,7 +70,9 @@ class postgresExp_Imp postgres
 class postgres : public IDSQL
         #endif
 {
-
+#ifdef  QT4_DSQL
+    Q_OBJECT
+#endif
     class RowData
     {
     private:
@@ -132,10 +134,9 @@ private:
     int writeToFile(GString fileName, GString data, int len);
     GString addQuotes(GString in);
 
-    void createIndexRow(QTableWidget *pWdgt, int row,
-                        GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
     int getIdentityColParams(GString table, int *seed, int * incr);
     GString exportCsvBytea(GKeyVal *pKeyVal);
+    GString exportOwnFormat(GKeyVal *pKeyVal);
     GString getColumnsFromCreateStmt(GString stmt);
     void addToIdxSeq(GSeq <IDX_INFO*> *indexSeq, IDX_INFO *pIdx);
     //GString importCsvBytea(GString table, GString srcFile, GString logFile, GString delim, int hasHeader, int commitCount, int byteaAsFile);
@@ -146,6 +147,9 @@ private:
     GString sqlErrInternal();
     GString getTriggerColumns(GString tabSchema, GString tabName, GString triggerName);
     GString getRoutineDefinition(GString catalog, GString routineName);
+    void getConstraintStmt(IDX_INFO * pIdx, GString table);
+    GString getForeigneKeyStatement(GString table, GString idxName);
+    bool isColFunction(GString in);
 
     //void setSimpleColType(enum_field_types type);
 
@@ -167,20 +171,21 @@ private:
     int disconnectInternal();
 
     void clearPgRes();
-
     int m_iReadClobData;
-
     GDebug * m_pGDB;
-
     PGresult * m_pRes;
+
 public:                              // Public section
     //VCExport postgres(postgres & aODBC);
     //VCExport postgres &operator=(postgres aODBC);
 
-
+#ifdef  QT4_DSQL
+    VCExport postgres(QObject *parent = nullptr);
+#else
     VCExport postgres();
+#endif
     VCExport ~postgres();
-    VCExport postgres(postgres const & o);
+    VCExport postgres(postgres const& o);
     VCExport postgres* clone() const;
 
 
@@ -273,14 +278,6 @@ public:                              // Public section
     VCExport GString tabSchema(GString table);
     VCExport GString tabName(GString table);
 
-
-#ifdef  QT4_DSQL
-    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
-    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
-    VCExport void writeToLB(QListWidget * pLB, GString message);
-#endif
-
-
     VCExport int forceApp(int appID){ PMF_UNUSED(appID);return -1;}
     VCExport void setCLOBReader(short readCLOBData );
 
@@ -328,6 +325,22 @@ public:                              // Public section
     VCExport GString reconnect(CON_SET *pCS);
     VCExport GString context(GString table);
     VCExport GString serverVersion();
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    void createIndexRow(QTableWidget *pWdgt, int row,
+                        GString id, GString name, GString cols, GString unq, GString crt, GString mod, GString dis);
+
+    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
+    VCExport void writeToLB(QListWidget * pLB, GString message);
+
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject *, const char* );
+    signals:
+    void sendMessage(GString s);
+#endif
 };
 
 #endif

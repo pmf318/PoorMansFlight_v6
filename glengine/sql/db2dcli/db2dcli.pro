@@ -64,9 +64,6 @@ win32{
 
 #MAKEFILE=odbcdsql.mak
 
-DEFINES+=QT4_DSQL
-
-
 INCLUDEPATH += ../../inc
 INCLUDEPATH += .
 unix{

@@ -66,22 +66,25 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
 	
 
 
-    ixfRB = new QRadioButton("IXF format", this);
-    delRB = new QRadioButton("DEL format", this);
-    wsfRB = new QRadioButton("WSF format", this);
+    ixfRB = new QRadioButton("IXF format, see 'Options' for details", this);
+    delRB = new QRadioButton("DEL format, see 'Options' for details", this);
+    wsfRB = new QRadioButton("WSF format, see 'Options' for details", this);
     ddlRB = new QRadioButton("As SQL", this);
     txtRB = new QRadioButton("Plain text", this);
-    csvRB = new QRadioButton("CSV format", this);
+    csvRB = new QRadioButton("CSV format: Flat file, see 'Options' for details", this);
+    psqlRB = new QRadioButton("PGSQL Ex/Import: Creates a base64 file for each row.\nUse this to export/import data", this);
 	formGroup->addButton(ixfRB);
 	formGroup->addButton(delRB);
 	formGroup->addButton(wsfRB);
     formGroup->addButton(ddlRB);
 	formGroup->addButton(txtRB);
     formGroup->addButton(csvRB);
+    formGroup->addButton(psqlRB);
 
     optionsB = new QPushButton("Options");
+    optionsB->setMaximumWidth(150);
     connect(optionsB, SIGNAL(clicked()), SLOT(optionsClicked()));
-    if( m_pIDSQL->getDBType() == DB2 || m_pIDSQL->getDBType() == POSTGRES )  formGroup->addButton(optionsB);
+    if( m_pIDSQL->getDBType() == DB2 || m_pIDSQL->getDBType() == POSTGRES || m_pIDSQL->getDBType() == MARIADB)  formGroup->addButton(optionsB);
     else optionsB->hide();
 
 	fileNameLE = new QLineEdit();
@@ -95,7 +98,7 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
 	//Things in ContGroup
 	//allRB->setGeometry(230, 10, 170, 20);
 	//selRB->setGeometry(20, 10, 200, 20);
-	allRB->setText("Export whole table");
+    allRB->setText("Export whole table");
 	selRB->setText("Export SQL-Result");
     selRB->setChecked(true);
 	
@@ -108,46 +111,107 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
 	*/
 	getFileB->setGeometry(300, 20, 120, 20);
 	getFileB->setFixedHeight( getFileB->sizeHint().height() );
-	getFileB->setText("Select File");
+    getFileB->setText("Select file");
 	fileNameLE->setGeometry(20, 20, 280, 30);
 	
 	//Export LOBs
 	exportLobCB = new QCheckBox(this);
 	//exportLobCB->setGeometry(20, 180, 430, 20);
-    exportLobCB->setText("Export LOBs to file(s), click 'Options' for more.");
+    exportLobCB->setText("Export LOBs to file(s)");
 	
 
-    QGroupBox * btGroupBox = new QGroupBox();
-    //btGroupBox->setTitle("Select format");
-    QHBoxLayout *frmLayout = new QHBoxLayout;
+    QGroupBox * rbGroupBox = new QGroupBox();
+    rbGroupBox->setTitle("Select format");
+    QVBoxLayout *frmLayout = new QVBoxLayout;
     frmLayout->addWidget(ixfRB);
     frmLayout->addWidget(delRB);
     frmLayout->addWidget(wsfRB);
     frmLayout->addWidget(ddlRB);
     frmLayout->addWidget(txtRB);
-    if( pDSQL->getDBType() == POSTGRES )frmLayout->addWidget(csvRB);
-    else csvRB->hide();
-    frmLayout->addWidget(optionsB);
-    btGroupBox->setLayout(frmLayout);
-    m_pMainGrid->addWidget(btGroupBox, 0, 0, 1, 4);
+    if( pDSQL->getDBType() == POSTGRES )
+    {
+        ixfRB->hide();
+        delRB->hide();
+        wsfRB->hide();
+        ddlRB->hide();
+        txtRB->hide();
+        frmLayout->addWidget(csvRB);
+        frmLayout->addWidget(psqlRB);
+    }
+    else if( pDSQL->getDBType() == SQLSERVER )
+    {
+        ixfRB->hide();
+        delRB->hide();
+        wsfRB->hide();
+        csvRB->hide();
+        psqlRB->hide();
+        exportLobCB->hide();
+    }
+    else
+    {
+        csvRB->hide();
+        psqlRB->hide();
+    }
+    frmLayout->addWidget(exportLobCB);
+    //frmLayout->addWidget(optionsB);
+    rbGroupBox->setLayout(frmLayout);
+    m_pMainGrid->addWidget(rbGroupBox, 0, 0, 1, 4);
     /*
 	grid->addWidget(ixfRB, 0, 0);
 	grid->addWidget(delRB, 0, 1);
 	grid->addWidget(wsfRB, 0, 2);
 	grid->addWidget(txtRB, 0, 3); 
     */
-	
-    m_pMainGrid->addWidget(fileNameLE, 1,0,1,3);
-	
-    m_pMainGrid->addWidget(allRB, 2, 1);
-    m_pMainGrid->addWidget(selRB, 2, 0);
-	
-    m_pMainGrid->addWidget(getFileB, 1, 3);
-    m_pMainGrid->addWidget(exportLobCB, 4, 0, 1, 4);
-	
-    m_pMainGrid->addWidget(ok, 5, 0);
-    m_pMainGrid->addWidget(cancel, 5, 3);
+    /*
+    GString info = "CSV: Creates a flat csv file, see 'Options' for details\nPGSL: Creates a base64 file for each row. Use this to export/import data";
 
+    if( m_pIDSQL->getDBType() == POSTGRES )
+    {
+        QLabel * infTxt = new QLabel(info);
+        m_pMainGrid->addWidget(infTxt, 1,0,1,3);
+    }
+    */
+
+    QGroupBox * outGroupBox = new QGroupBox();
+    outGroupBox->setTitle("Output File");
+    QHBoxLayout *outLayout = new QHBoxLayout;
+    outLayout->addWidget(fileNameLE);
+    outLayout->addWidget(getFileB);
+    outGroupBox->setLayout(outLayout);
+
+    QGroupBox * dataGroupBox = new QGroupBox();
+    dataGroupBox->setTitle("Output data");
+    QVBoxLayout *dataLayout = new QVBoxLayout;
+    dataLayout->addWidget(selRB);
+    dataLayout->addWidget(allRB);
+
+
+    dataGroupBox->setLayout(dataLayout);
+    m_pMainGrid->addWidget(dataGroupBox, 2, 0, 1, 4);
+    m_pMainGrid->addWidget(outGroupBox, 3, 0, 1, 4);
+
+
+    //m_pMainGrid->addWidget(fileNameLE, 2,0,1,3);
+	
+    //m_pMainGrid->addWidget(allRB, 3, 1);
+    //m_pMainGrid->addWidget(selRB, 3, 0);
+	
+    //m_pMainGrid->addWidget(getFileB, 2, 3);
+    //m_pMainGrid->addWidget(exportLobCB, 5, 0, 1, 4);
+
+    QGroupBox * btGroupBox = new QGroupBox();
+    QHBoxLayout *btLayout = new QHBoxLayout;
+    btLayout->addWidget(ok);
+    btLayout->addWidget(optionsB);
+    btLayout->addWidget(cancel);
+    btGroupBox->setLayout(btLayout);
+    m_pMainGrid->addWidget(btGroupBox, 4, 0, 1, 4);
+
+    /*
+    m_pMainGrid->addWidget(ok, 6, 0);
+    m_pMainGrid->addWidget(optionsB, 6, 1);
+    m_pMainGrid->addWidget(cancel, 6, 3);
+*/
     m_iLobCount = 0;
 
 
@@ -174,6 +238,7 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
     ddlRB->setEnabled(false);
     txtRB->setChecked(true);
     csvRB->setEnabled(true);
+    psqlRB->setEnabled(false);
 
     if( m_pIDSQL->getDBType() == SQLSERVER )
     {
@@ -189,11 +254,17 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
     }
     else if( m_pIDSQL->getDBType() == MARIADB )
     {
+        ixfRB->hide();
+        wsfRB->hide();
+        delRB->hide();
+        ixfRB->hide();
+        exportLobCB->hide();
         txtRB->setText("Standard");
     }
     else if( m_pIDSQL->getDBType() == POSTGRES )
     {
         csvRB->setChecked(true);
+        psqlRB->setEnabled(true);
     }
 
 	aThread = NULL;
@@ -431,6 +502,8 @@ void ExportBox::askLobExport()
 {
     deb(__FUNCTION__, "start");
     if( m_iLobCount == 0 ) return;
+    if( m_pIDSQL->getDBType() == SQLSERVER ) return;
+    else if( m_pIDSQL->getDBType() == MARIADB ) return;
 
     GString msg = "There are LOBs present. Do you want to export them too?";
 
@@ -539,9 +612,14 @@ void ExportBox::startExport()
     }
     if( txtRB->isChecked() && pDSQL->getDBType() == MARIADB )
     {
-        GString expCmd = selCmd+" INTO OUTFILE '"+path+file+"'";
+        GString delim = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_MARIA, "Delimiter");
+        GString lineTerm = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_MARIA, "LineTermination");
+        if( !delim.strip().length() ) delim = "@PMF_SEP@";
+        if( !lineTerm.strip().length() ) lineTerm = "@PMF_LINE_END@";
+
+        GString expCmd = selCmd+" INTO OUTFILE '"+path+file+"' FIELDS TERMINATED BY '"+delim+"' LINES TERMINATED BY '"+lineTerm+"'";
         m_gstrExpErr = pDSQL->initAll(expCmd);
-        printf("EXPORT: %s\n", (char*) expCmd);
+        printf("EXPORT: %s\n", (char*) expCmd);        
     }
     else if( txtRB->isChecked() )
 	{
@@ -552,17 +630,17 @@ void ExportBox::startExport()
         remove(path+file);
 		
 		line = "   File created by Poor Man's Flight (PMF) www.leipelt.de ";
-		gf.writeToNewLine(line);
+        gf.addLine(line);
 		line = "   Select: "+selCmd;
-		gf.writeToNewLine(line);
+        gf.addLine(line);
 		line = " ";
-		gf.writeToNewLine(line);
+        gf.addLine(line);
 		line = "";
         for( i=1; i<=pDSQL->numberOfColumns(); ++i)
         {
             line += pDSQL->hostVariable(i).leftJustify( pDSQL->dataLen(i) );
         }
-        gf.writeToNewLine(line);
+        gf.addLine(line);
         for( i=1; i<=pDSQL->numberOfRows(); ++i)
 		{
 			line = "";
@@ -570,15 +648,16 @@ void ExportBox::startExport()
 			{
                 line += pDSQL->rowElement(i, j).strip("'").strip().leftJustify(pDSQL->dataLen(j));
 			}
-			gf.writeToNewLine(line);
+            gf.addLine(line);
 		}        
 	}
-    else if( csvRB->isChecked() ) //currently POSTGRES only
+    else if( psqlRB->isChecked() || csvRB->isChecked() ) //currently POSTGRES only
     {
         GString delim = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "Delimiter");
         int header = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "Header");
         int byteaAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "ByteaFiles");
         int xmlAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "XmlFiles");
+        int textAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "TextFiles");
         int lineBreak = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "Linebreak");
         //GString codePage = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "Codepage");
         GString encoding = m_pExpImpOptions->getComboBoxValue(ExpImpOptions::TYP_CSV, "Encoding");
@@ -586,13 +665,16 @@ void ExportBox::startExport()
 
         unsigned int i, j;
         GKeyVal keyValSeq;
-        keyValSeq.add("EXPORT_TO_CSV", "");
+        if( csvRB->isChecked() ) keyValSeq.add("EXPORT_TO_CSV", "");
+        else if( psqlRB->isChecked() ) keyValSeq.add("EXPORT_TO_OWN", "");
         keyValSeq.add("SQLCMD", selCmd);
-        keyValSeq.add("TARGET_FILE", path+file);
+        keyValSeq.add("TARGET_PATH", path);
+        keyValSeq.add("TARGET_FILE", file);
         keyValSeq.add("DELIM",delim);
         keyValSeq.add("WRITE_HEADER", GString(header));
         keyValSeq.add("BYTEA_AS_FILE", GString(byteaAsFile));
         keyValSeq.add("XML_AS_FILE", GString(xmlAsFile));
+        keyValSeq.add("TEXT_AS_FILE", GString(textAsFile));
         keyValSeq.add("LINEBREAK", GString(lineBreak));
         keyValSeq.add("CODEPAGE", GString(encoding));
         if( exportLobCB->isChecked()  )keyValSeq.add("EXPORT_LOBS", "1");
@@ -750,6 +832,7 @@ int ExportBox::getFileClicked()
     else if( ddlRB->isChecked() ) fileName += ".TXT";
     else if( txtRB->isChecked() ) fileName += ".TXT";
     else if( csvRB->isChecked() ) fileName += ".CSV";
+    else if( psqlRB->isChecked() ) fileName += ".B64";
 
 
     QString name = QFileDialog::getSaveFileName ( this, "Select file",  *m_gstrPrevDir+fileName, "*.*",  0, QFileDialog::DontConfirmOverwrite );

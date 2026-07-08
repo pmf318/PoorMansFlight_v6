@@ -69,7 +69,7 @@ extern "C" __declspec( dllexport ) void destroy(mariaDB* pODBCSQL)
  * CLASS
  **********************************************************/
 
-mariaDB::mariaDB(mariaDB  const &o)
+mariaDB::mariaDB(mariaDB  const&o)
 {
 	m_iLastSqlCode = 0;
     m_mariaDBobjCounter++;
@@ -109,8 +109,17 @@ mariaDB::mariaDB(mariaDB  const &o)
     deb("Copy CTor done");
 }
 
+#ifdef  QT4_DSQL
+mariaDB::mariaDB(QObject * )
+#else
 mariaDB::mariaDB()
+#endif
 {
+#ifdef  QT4_DSQL
+    m_pParent = nullptr;
+    m_slotName = "";
+#endif
+
     m_mariaDBobjCounter++;
     //m_IDSQCounter++;
     m_iTruncationLimit = 500;
@@ -260,6 +269,7 @@ GString mariaDB::initAll(GString message, long maxRows,  int getLen)
         {
             // Make sure row[i] is valid!
             if(row[i] == NULL) pRow->addElement("NULL");
+            //if(GString(row[i]) == "NULL") pRow->addElement("NULL");
             else if( isNumType(i+1)) pRow->addElement(row[i]);
             else if( isLOBCol(i+1) && !m_iReadClobData )  pRow->addElement("@DSQL@BLOB");
             else pRow->addElement("'"+GString(row[i])+"'");
@@ -761,7 +771,10 @@ GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, int * outSize
     fprintf(stdout, " field count %d \n",(int) aRes->field_count);
 
     long unsigned int aMaxSize;
+    aMaxSize = aField->max_length;
+	fprintf(stdout, " maxSize %d \n",(int) aMaxSize);
     char* aBuffer = (char*) malloc(aField->max_length);
+
 
     memset (bind_result, 0, sizeof (bind_result));
     bind_result[0].buffer_type= MYSQL_TYPE_BLOB;
@@ -791,9 +804,10 @@ GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, int * outSize
 int mariaDB::writeToFile(GString fileName, char** buf, int len)
 {
     FILE * f;
-    f = fopen(fileName, "ab");
+    f = fopen(fileName, "wb");
     int written = fwrite(*buf,1,len,f);
     fclose(f);
+	fprintf(stdout, " writeToFile, written %d \n",(int) written);
     return written;
 }
 
@@ -982,9 +996,10 @@ int mariaDB::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
             cSpec->Nullable = "NOT NULL";
         }
         if( !this->isNull(i, 6) )
-        {
+        {            
             //cSpec->Default = cleanString(this->rowElement(i,6));
             cSpec->Default = this->rowElement(i,6);
+            if( cSpec->Default.occurrencesOf("'NULL'")) cSpec->Default = "NULL";
         }
         if( this->rowElement(i,12).asInt() > 0 )
         {
@@ -1305,7 +1320,7 @@ int mariaDB::getUniqueCols(GString table, GSeq <GString> * colSeq)
 
 GString mariaDB::tabName(GString table)
 {
-    return GStuff::tabName(table, true).strip("\"");
+    return GStuff::tabName(table).strip("\"");
 }
 GString mariaDB::context(GString table)
 {
@@ -1322,7 +1337,7 @@ GString mariaDB::serverVersion( )
 
 GString mariaDB::tabSchema(GString table)
 {
-    return GStuff::tabSchema(table, true).strip("\"");
+    return GStuff::tabSchema(table).strip("\"");
 }
 
 void mariaDB::createXMLCastString(GString &xmlData)

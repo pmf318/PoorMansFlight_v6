@@ -87,7 +87,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     typeGroup->addButton(loadRB);
     optionsB = new QPushButton("Options");
     connect(optionsB, SIGNAL(clicked()), SLOT(optionsClicked()));
-    if( pDSQL->getDBType() == DB2 || pDSQL->getDBType() == POSTGRES )  typeGroup->addButton(optionsB);
+    if( pDSQL->getDBType() == DB2 || pDSQL->getDBType() == POSTGRES || pDSQL->getDBType() == MARIADB )  typeGroup->addButton(optionsB);
     else optionsB->hide();
 
 
@@ -97,10 +97,12 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     delRB = new QRadioButton("DEL Format", this);
     wsfRB = new QRadioButton("WSF Format", this);
     csvRB = new QRadioButton("CSV Format", this);
+    psqlRB = new QRadioButton("PGSQL Import", this);
     formGroup->addButton(ixfRB);
     formGroup->addButton(delRB);
     formGroup->addButton(wsfRB);
-    formGroup->addButton(csvRB);
+    formGroup->addButton(psqlRB);
+
 
 
 
@@ -121,11 +123,15 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     connect(updRB, SIGNAL(clicked()), this, SLOT(optionSelected()));
     connect(replRB, SIGNAL(clicked()), this, SLOT(optionSelected()));
     connect(repCrRB, SIGNAL(clicked()), this, SLOT(optionSelected()));
+
     actionGroup->addButton(insRB);
     actionGroup->addButton(crtRB);
     actionGroup->addButton(updRB);
     actionGroup->addButton(replRB);
     actionGroup->addButton(repCrRB);
+    actionGroup->addButton(csvRB);
+    actionGroup->addButton(psqlRB);
+
 
     tableNameLE = new QLineEdit(this);
     fileNameDropZone =  new PmfDropZone(this);
@@ -141,14 +147,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     //defaults
     insRB->setChecked(true);
     ixfRB->setChecked(true);
-    if( pDSQL->getDBType() == POSTGRES )
-    {
-        ixfRB->setEnabled(false);
-        loadRB->setEnabled(false);
-        delRB->setEnabled(false);
-        wsfRB->setEnabled(false);
-        csvRB->setChecked(true);
-    }
+    psqlRB->setEnabled(false);
     //View ErrorLog
 
     QLabel * info = new QLabel(this);
@@ -177,16 +176,35 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     grid->addWidget(typeGroupBox, 3, 0, 1, 4);
 
     //Row 3
+    QGroupBox * impGroupBox = new QGroupBox();
+    QVBoxLayout *impLayout = new QVBoxLayout();
+    impGroupBox->setLayout(impLayout);
+
+
     QGroupBox * formatGroupBox = new QGroupBox();
     QHBoxLayout *frmLayout = new QHBoxLayout;
     formatGroupBox->setTitle("File format");
     frmLayout->addWidget(ixfRB);
     frmLayout->addWidget(delRB);
     frmLayout->addWidget(wsfRB);
-    if( pDSQL->getDBType() == POSTGRES ) frmLayout->addWidget(csvRB);
-    else csvRB->hide();
+    if( pDSQL->getDBType() == POSTGRES )
+    {
+        frmLayout->addWidget(csvRB);
+        frmLayout->addWidget(psqlRB);
+    }
     formatGroupBox->setLayout(frmLayout);
-    grid->addWidget(formatGroupBox, 4, 0, 1, 4);
+    impLayout->addWidget(formatGroupBox);
+
+    if( m_pDSQL->getDBType() == POSTGRES )
+    {
+        GString info = "CSV: Import a csv file, see 'Options' for details\nPGSQL: Import base64 file(s). Select file(s) '*.B64' only, not '*.B64_PMF_nnn'";
+        QLabel * infTxt = new QLabel(info);
+        impLayout->addWidget(infTxt);
+    }
+
+    grid->addWidget(impGroupBox, 4, 0, 1, 4);
+
+//    grid->addWidget(formatGroupBox, 4, 0, 1, 4);
 
     //Row 4
     QGroupBox * resetGenGroupBox = new QGroupBox();
@@ -241,20 +259,6 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     grid->setRowStretch(7, 90);
     connect(schemaCB, SIGNAL(activated(int)), SLOT(schemaSelected(int)));
 
-    if( m_pDSQL->getDBType() == MARIADB )
-    {
-        ixfRB->setText("Standard");
-        importRB->setDisabled(true);
-        loadRB->setDisabled(true);
-        ixfRB->setDisabled(true);
-        wsfRB->setDisabled(true);
-        delRB->setDisabled(true);
-        insRB->setDisabled(true);
-        updRB->setDisabled(true);
-        replRB->setDisabled(true);
-        repCrRB->setDisabled(true);
-        crtRB->setDisabled(true);
-    }
 
     deb(__FUNCTION__, "Ctor, calling fill");
     schemaCB->fill(pDSQL, currentSchema, hideSysTabs);
@@ -271,6 +275,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     fillLB(currentSchema, currentTable);
 
     m_pExpImpOptions = NULL;
+    setButtons();
 //  fillLB(tableNameSeq);
 }
 ImportBox::~ImportBox()
@@ -473,10 +478,14 @@ void ImportBox::callImport(GString fullPath)
 	deb("callImport", "resetting generated, got err: "+GString(rc));
     if( rc ) return;
 	deb("callImport", "resetting generated ok, calling import actual...");
-    if( m_pDSQL->getDBType() == POSTGRES || (m_pDSQL->getDBType() == DB2 && csvRB->isChecked()) )
+    if( (m_pDSQL->getDBType() == POSTGRES && csvRB->isChecked()) || (m_pDSQL->getDBType() == DB2 && csvRB->isChecked()) )
     {
         //Import CSV		
-        startCsvImport();
+        startCsvImport(IMP_FILE_CSV);
+    }
+    else if( m_pDSQL->getDBType() == POSTGRES && psqlRB->isChecked() )
+    {
+        startCsvImport(IMP_FILE_PSQL_OWN);
     }
     else
     {
@@ -657,7 +666,8 @@ void ImportBox::createExpImpOptions()
     if( m_pExpImpOptions ) delete m_pExpImpOptions;
     if( importRB->isChecked() )
     {
-        m_pExpImpOptions = new ExpImpOptions(this, ExpImpOptions::MODE_IMPORT, &conSet, m_pDSQL);
+        if( m_pDSQL->getDBType() == MARIADB ) m_pExpImpOptions = new ExpImpOptions(this, ExpImpOptions::MODE_MARIADB, &conSet, m_pDSQL);
+        else m_pExpImpOptions = new ExpImpOptions(this, ExpImpOptions::MODE_IMPORT, &conSet, m_pDSQL);
     }
     else if( loadRB->isChecked() )
     {
@@ -689,11 +699,27 @@ GString ImportBox::getTargetTable()
 
 void ImportBox::startImport()
 {
-    startDB2Import();
+    if( m_pDSQL->getDBType() == MARIADB ) startMariadbImport();
+    else startDB2Import();
 }
 
+void ImportBox::startMariadbImport()
+{
+    GString tableName = getTargetTable();
+    GString fullPath = fileNameDropZone->text();
+    GString delim = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_MARIA, "Delimiter");
+    GString lineTerm = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_MARIA, "LineTermination");
+    if( !delim.strip().length() ) delim = "@PMF_SEP@";
+    if( !lineTerm.strip().length() ) lineTerm = "@PMF_LINE_END@";
+    GString cmd = "LOAD DATA INFILE '"+fullPath+"' INTO TABLE "+tableName+" FIELDS TERMINATED BY '"+delim+"' LINES TERMINATED BY '"+lineTerm+"'";
+    printf("CMD: %s\n", (char*) cmd);
+    m_sqlErrTxt = m_pDSQL->initAll(cmd);
+    if( m_sqlErrTxt.length()) writeLog("Error: "+m_sqlErrTxt);
+    else writeLog("Seems OK");
+    return;
+}
 
-void ImportBox::startCsvImport()
+void ImportBox::startCsvImport(IMPORT_TYPE impType)
 {
 
     deb("startPGSQLImport2", "start");
@@ -723,9 +749,11 @@ void ImportBox::startCsvImport()
     int commitCount = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "CommitCount").asInt();
     int byteaAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "ByteaFiles");
     int xmlAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "XmlFiles");
+    int textAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "TextFiles");
     int header = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "Header");
     deb("startPGSQLImport", "read options ok");
     if( !delim.strip().length() ) delim ="|";
+
 
 
     if( !GFile::fileExists(file) )
@@ -784,21 +812,39 @@ void ImportBox::startCsvImport()
         }
         f.nextLineCrs();
     }
-    if( runCsvChecks(&pmfTable, line, delim) == 2 )f.nextLineCrs();
-    if( runCsvChecks(&pmfTable, line, delim) == 1 )
+    if( impType == IMP_FILE_CSV )
     {
-        writeLog("First line: Cannot import: Number of columns in file do not match columns");
-		m_sqlErc = 1;
-        return;
+        if( runCsvChecks(&pmfTable, line, delim) == 2 )f.nextLineCrs();
+        if( runCsvChecks(&pmfTable, line, delim) == 1 )
+        {
+            writeLog("First line: Cannot import: Number of columns in file do not match columns");
+            displayLog();
+            m_sqlErc = 1;
+            return;
+        }
     }
+
     if( commitCount > 0 ) err = m_pDSQL->initAll("BEGIN");
     labelText = "Imported "+GString(count)+" of "+GString(f.lines());
     while( 1 )
     {
         line = f.lineAtCrs().stripTrailing('\n');
         fullCount++;
-        if( m_pDSQL->getDBType() == POSTGRES) cmd = createPgsqlCsvInsertCmd(&pmfTable, line, delim, byteaAsFile, xmlAsFile);
-        else cmd = createDb2CsvInsertCmd(&pmfTable, line, delim, byteaAsFile, xmlAsFile);
+        if( line == "PMF_BASE64_Export" )
+        {
+            if( !f.nextLineCrs() ) break;
+            line = f.lineAtCrs().stripTrailing('\n');
+            fullCount++;
+        }
+
+        if( m_pDSQL->getDBType() == POSTGRES )
+        {
+
+            if( impType == IMP_FILE_CSV ) cmd = createPgsqlCsvInsertCmd(path, &pmfTable, line, delim, byteaAsFile, xmlAsFile, textAsFile);
+            else if( impType == IMP_FILE_PSQL_OWN ) cmd = createPgsqlOwnInsertCmd(&pmfTable, line, path);
+            printf("CMS: %s\n", (char*) cmd);
+        }
+        else cmd = createDb2CsvInsertCmd(&pmfTable, line, delim, byteaAsFile, xmlAsFile);        
         if( cmd == ERR_COL_NUMBER )
         {
             writeLog("Record #"+GString(fullCount)+" cannot be imported: Wrong number of columns");
@@ -825,7 +871,7 @@ void ImportBox::startCsvImport()
 			count = 0;
         }
         labelText = "Processed "+GString(fullCount)+" of "+GString(f.lines())+" records";
-		if( fullCount < 100 || !(fullCount % 10) )  
+        if( fullCount < 100 || !(fullCount % 10) )
 		{
 			qpd.setLabelText(labelText);
 			qpd.setValue(fullCount);
@@ -845,6 +891,162 @@ void ImportBox::startCsvImport()
 	writeLog("Processed "+GString(fullCount)+" of "+GString(f.lines())+" records");
 	displayLog();
 }
+/*
+void ImportBox::startPsqlOwnImport(IMPORT_TYPE impType)
+{
+
+    deb("startPsqlOwnImport", "start");
+    GString tableName = getTargetTable();
+    //tableName = GStuff::decorateTabName(tableNameLE->text());
+    PmfTable pmfTable =  PmfTable(m_pDSQL, tableName);
+    if( !tableName.length() ) return;
+    GString path, file, fullPath;
+    fullPath = fileNameDropZone->text();
+    file = fullPath;
+
+    #ifdef MAKE_VC
+    fullPath = fullPath.translate('/', '\\');
+    path = path.translate('/', '\\');
+    file = file.translate('/', '\\');
+    if( fullPath.occurrencesOf('\\') > 0 ) path = fullPath.subString(1,fullPath.lastIndexOf('\\'));
+    else path = "";
+    #else
+    if( fullPath.occurrencesOf('/') > 0 ) path = fullPath.subString(1,fullPath.lastIndexOf('/'));
+    else path = "";
+    #endif
+
+    *m_gstrPrevDir = path;
+
+    deb("startPsqlOwnImport", "read options ...");
+    GString delim = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "Delimiter");
+    int commitCount = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "CommitCount").asInt();
+    int byteaAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "ByteaFiles");
+    int xmlAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "XmlFiles");
+    int textAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "TextFiles");
+    int header = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "Header");
+    deb("startPsqlOwnImport", "read options ok");
+    if( !delim.strip().length() ) delim ="|";
+
+
+    if( !GFile::fileExists(file) )
+    {
+        writeLog("Cannot open "+file+". If the file exists, maybe try running PMF as Admin or root?");
+        displayLog();
+        m_sqlErc = 1;
+        return;
+    }
+    QProgressDialog qpd("Importing rows...", "Cancel", 0, 1, this);
+    qpd.setWindowModality(Qt::WindowModal);
+    qpd.setMinimumDuration(1);
+    qpd.show();
+    qpd.setValue(1);
+
+    GString labelText;
+
+    qpd.setWindowTitle("Counting rows...");
+
+    deb("startPsqlOwnImport", "open file: "+file);
+    GFile f(file, GF_NOCREATE, m_pGDeb);
+    deb("startPsqlOwnImport", "open file ok");
+    GString line;
+    deb("startPsqlOwnImport", "Initializing QProgressDialog...");
+    qpd.setMinimumWidth(400);
+    deb("startPsqlOwnImport", "setting qpd lineCount: "+GString(f.lines()));
+    qpd.setRange(0, f.lines());
+    qpd.setWindowTitle("CSV Import");
+    qpd.repaint();
+    deb("startPsqlOwnImport", "removing log file: "+m_strLogFile);
+    remove(m_strLogFile);
+    deb("startPsqlOwnImport", "lines in file: "+GString(f.lines()));
+    if( f.lines() == 0 )
+    {
+        writeLog("No lines to import in file "+file);
+        qpd.close();
+        displayLog();
+        m_sqlErc = 1;
+        return;
+    }
+
+    GString cmd, err;
+    deb("startPsqlOwnImport", "start read...");
+    line = f.initLineCrs();
+    int count = 0;
+    int fullCount = 0;
+    if( header )
+    {
+        if( f.lines() == 1 )
+        {
+            writeLog("No lines to import in file "+file);
+            qpd.close();
+            displayLog();
+            m_sqlErc = 1;
+            return;
+        }
+        f.nextLineCrs();
+    }
+    if( runCsvChecks(&pmfTable, line, delim) == 2 )f.nextLineCrs();
+    if( runCsvChecks(&pmfTable, line, delim) == 1 )
+    {
+        writeLog("First line: Cannot import: Number of columns in file do not match columns");
+        displayLog();
+        m_sqlErc = 1;
+        return;
+    }
+    if( commitCount > 0 ) err = m_pDSQL->initAll("BEGIN");
+    labelText = "Imported "+GString(count)+" of "+GString(f.lines());
+    while( 1 )
+    {
+        line = f.lineAtCrs().stripTrailing('\n');
+        fullCount++;
+        if( m_pDSQL->getDBType() == POSTGRES) cmd = createPgsqlCsvInsertCmd(impType, &pmfTable, line, delim, byteaAsFile, xmlAsFile, textAsFile, path);
+        else cmd = createDb2CsvInsertCmd(&pmfTable, line, delim, byteaAsFile, xmlAsFile);
+        if( cmd == ERR_COL_NUMBER )
+        {
+            writeLog("Record #"+GString(fullCount)+" cannot be imported: Wrong number of columns");
+            m_sqlErc = 1;
+            if( !f.nextLineCrs() ) break;
+            continue;
+        }
+        err = m_pDSQL->initAll(cmd);
+        if( err.length() )
+        {
+            writeLog("Record #"+GString(fullCount)+" cannot be imported: "+err);
+            m_pDSQL->initAll("ROLLBACK");
+            m_pDSQL->initAll("BEGIN");
+            m_sqlErc = 1;
+        }
+        count++;
+
+        if( count >= commitCount && commitCount > 0 )
+        {
+            err = m_pDSQL->initAll("COMMIT");
+            m_pDSQL->initAll("BEGIN");
+            if( m_pDSQL->sqlCode() ) writeLog("Committed "+GString(count)+" transactions, error: "+err);
+            else writeLog("Committed "+GString(count)+" transactions");
+            count = 0;
+        }
+        labelText = "Processed "+GString(fullCount)+" of "+GString(f.lines())+" records";
+        if( fullCount < 100 || !(fullCount % 10) )
+        {
+            qpd.setLabelText(labelText);
+            qpd.setValue(fullCount);
+        }
+        //qpd.setLabelText(labelText);
+        //qpd.setValue(count);
+        qpd.repaint();
+        if( qpd.wasCanceled() )
+        {
+            break;
+        }
+
+        if( !f.nextLineCrs() ) break;
+    }
+    qpd.close();
+    if( commitCount > 0 ) err = m_pDSQL->initAll("COMMIT");
+    writeLog("Processed "+GString(fullCount)+" of "+GString(f.lines())+" records");
+    displayLog();
+}
+*/
 
 
 //Unused but nicely threaded
@@ -887,6 +1089,7 @@ void ImportBox::startPGSQLImport()
     int commitCount = m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "CommitCount").asInt();
     int byteaAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "ByteaFiles");
     int xmlAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "XmlFiles");
+    int textAsFile = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "TextFiles");
     int header = m_pExpImpOptions->getCheckBoxValue(ExpImpOptions::TYP_CSV, "Header");
 	deb("startPGSQLImport", "read options ok");
     if( !delim.strip().length() ) delim ="|";
@@ -926,6 +1129,7 @@ void ImportBox::startPGSQLImport()
     params.commitCount = commitCount;
     params.delim = delim;
     params.xmlAsFile = xmlAsFile;
+    params.textAsFile = textAsFile;
     params.header = header;
     aThread->setArgs(&params);
 
@@ -1025,8 +1229,8 @@ void ImportBox::startDB2CsvImport()
         if( !f.nextLineCrs() ) break;
     }
 }
-
-void ImportBox::runSqlInserts()
+/*
+void ImportBox::runSqlInserts(IMPORT_TYPE type)
 {
     IMPORT_PARAMS * pParams = aThread->getParams();
     //GFile *fIn = , PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header
@@ -1060,7 +1264,7 @@ void ImportBox::runSqlInserts()
         fullCount++;
         //pass struct?
         if( m_pDSQL->getDBType() == DB2 && csvRB->isChecked() )cmd = createDb2CsvInsertCmd(pParams->pmfTable, line, pParams->delim, pParams->byteaAsFile, pParams->xmlAsFile);
-        else if( m_pDSQL->getDBType() == POSTGRES ) cmd = createPgsqlCsvInsertCmd(pParams->pmfTable, line, pParams->delim, pParams->byteaAsFile, pParams->xmlAsFile);
+        else if( m_pDSQL->getDBType() == POSTGRES ) cmd = createPgsqlCsvInsertCmd(pParams->pmfTable, line, pParams->delim, pParams->byteaAsFile, pParams->xmlAsFile, pParams->textAsFile, "");
         else return;
         if( cmd == ERR_COL_NUMBER )
         {
@@ -1080,7 +1284,7 @@ void ImportBox::runSqlInserts()
         if( !fIn.nextLineCrs() ) break;
     }
 }
-
+*/
 
 GString ImportBox::createDb2CsvInsertCmd(PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile)
 {
@@ -1146,12 +1350,13 @@ int ImportBox::runCsvChecks(PmfTable * pmfTable, GString line, GString delim)
     return 0;
 }
 
-GString ImportBox::createPgsqlCsvInsertCmd(PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile)
+
+GString ImportBox::createPgsqlCsvInsertCmd(GString path, PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile, int textAsFile)
 {
     GString data;
     GString cmd = "INSERT INTO "+pmfTable->quotedName()+" (";
     for( int i = 1; i<= pmfTable->columnCount(); ++i )
-    {        
+    {
         GString colName = pmfTable->column(i)->quotedName();
         if( pmfTable->column(i)->identity().length()  ) continue;
         cmd += colName + GString(",");
@@ -1168,9 +1373,11 @@ GString ImportBox::createPgsqlCsvInsertCmd(PmfTable * pmfTable, GString line, GS
         if( elmts.elementAtPosition(i) != "NULL" &&
                (  (pCol->colTypeName() == "bytea"  && byteaAsFile) ||
                   (pCol->colTypeName() == "text"  && byteaAsFile) ||
+                  (pCol->colTypeName() == "text"  && textAsFile) ||
                   (pCol->colTypeName() == "xml"  && xmlAsFile) ) )
         {
-            loadFileIntoBuf(elmts.elementAtPosition(i), &data);
+            loadFileIntoBuf(elmts.elementAtPosition(i), path, &data);
+            GStuff::convToSQL(data);
             cmd += data + GString(",");
         }
         else
@@ -1185,8 +1392,95 @@ GString ImportBox::createPgsqlCsvInsertCmd(PmfTable * pmfTable, GString line, GS
 }
 
 
-int ImportBox::loadFileIntoBuf(GString fileName, GString* data)
+
+
+GString ImportBox::createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line, GString path)
+{       
+    GSeq <GString> elmts;
+    GString cmd = "INSERT INTO "+pmfTable->quotedName()+" (";
+    for( int i = 1; i<= pmfTable->columnCount(); ++i )
+    {        
+        GString colName = pmfTable->column(i)->quotedName();
+        if( pmfTable->column(i)->identity().length()  ) continue;
+        cmd += colName + GString(",");
+    }
+    cmd = cmd.stripTrailing(",") + ") VALUES (";
+
+
+    if( !line.length() ) return "";
+    GFile inFile(line, GF_NOCREATE, m_pGDeb);
+    GString data = inFile.getLine(1);
+    elmts = data.split(DEF_DELIM);
+    if( pmfTable->columnCount() != elmts.numberOfElements()) return ERR_COL_NUMBER;
+    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    {
+        if( pmfTable->column(i)->identity().length()  ) continue;
+        GString tmp = elmts.elementAtPosition(i);
+        tmp = GStuff::decryptFromBase64(tmp);
+        GStuff::convToSQL(tmp);
+        cmd += tmp + GString(",");
+    }
+    cmd = cmd.stripTrailing(",") + ")";
+    printf("CMD: %s\n", (char*) cmd);
+    return cmd;
+
+/*
+    if( pmfTable->columnCount() != elmts.numberOfElements()) return ERR_COL_NUMBER;
+
+    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    {
+        if( pmfTable->column(i)->identity().length()  ) continue;
+        GString tmp = elmts.elementAtPosition(i);
+        tmp = GStuff::decryptFromBase64(tmp);
+        GStuff::convToSQL(tmp);
+        cmd += tmp + GString(",");
+    }
+    cmd = cmd.stripTrailing(",") + ")";
+    return cmd;
+*/
+
+    /*
+    //if( type == IMP_FILE_PSQL_OWN )
+    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    {
+
+        if( pmfTable->column(i)->identity().length()  ) continue;
+        PmfColumn *pCol = pmfTable->column(i);
+        if( elmts.elementAtPosition(i) != "NULL" &&
+               (  (pCol->colTypeName() == "bytea"  && byteaAsFile) ||
+                  (pCol->colTypeName() == "text"  && byteaAsFile) ||
+                  (pCol->colTypeName() == "text"  && textAsFile) ||
+                  (pCol->colTypeName() == "xml"  && xmlAsFile) ) )
+        {
+            loadFileIntoBuf(elmts.elementAtPosition(i), path, &data);
+            GStuff::convToSQL(data);
+            cmd += data + GString(",");
+        }
+        else
+        {
+            GString tmp = elmts.elementAtPosition(i).fromUtf8();
+            GStuff::convToSQL(tmp);
+            cmd += tmp + GString(",");
+        }
+    }
+    cmd = cmd.stripTrailing(",") + ")";
+    return cmd;
+    */
+
+}
+
+
+int ImportBox::loadFileIntoBuf(GString fileName, GString path, GString* data)
 {
+
+    if( fileName.occurrencesOf("\\") ) fileName = fileName.subString(fileName.lastIndexOf("\\")+1, fileName.length()).strip();
+    else if( fileName.occurrencesOf("/") )  fileName = fileName.subString(fileName.lastIndexOf("/")+1, fileName.length()).strip();
+#ifdef MAKE_VC
+    fileName = path+"\\"+fileName;
+#else
+        fileName = path+"/"+fileName;
+#endif
+
     FILE * f;
     f = fopen(fileName, "rb");
     if( f != NULL )
@@ -1201,7 +1495,7 @@ int ImportBox::loadFileIntoBuf(GString fileName, GString* data)
         fread(fb, 1, sz, f);
         fclose(f);
         fb[sz] = '\0';
-        *data = GString(fb, sz).stripTrailing('\n');
+        *data = GString(fb, sz).stripTrailing('\n');        
         delete[] fb;
         return 0;
     }
@@ -1300,16 +1594,7 @@ void ImportBox::startDB2Import()
     #endif
 
     *m_gstrPrevDir = path;
-    //On error: Try again w/out "lobsinfile"
-
-
-    if( m_pDSQL->getDBType() == MARIADB )
-    {
-        GString cmd = "LOAD DATA INFILE '"+file+"' INTO TABLE "+tableName;
-        m_sqlErrTxt = m_pDSQL->initAll(cmd);
-        return;
-    }
-
+    //On error: Try again w/out "lobsinfile
 
 
     DBAPIPlugin * pAPI = new DBAPIPlugin(m_pDSQL->getDBTypeName());
@@ -1509,15 +1794,65 @@ void ImportBox::schemaSelected(int index)
 
 void ImportBox::setButtons()
 {
-    QFont font  = this->font();
-    font.setBold(false);
-    delRB->setFont(font);
-    wsfRB->setFont(font);
-    ixfRB->setFont(font);
+    csvRB->hide();
+    psqlRB->hide();
+    ixfRB->hide();
+    delRB->hide();
+    wsfRB->hide();
+    csvRB->hide();
+    psqlRB->hide();
 
-    delRB->setText("DEL Format");
-    wsfRB->setText("WSF Format");
-    ixfRB->setText("IXF Format");
+    csvRB->setDisabled(true);
+    psqlRB->setDisabled(true);
+    ixfRB->setDisabled(true);
+    delRB->setDisabled(true);
+    wsfRB->setDisabled(true);
+    wsfRB->setDisabled(true);
+    delRB->setDisabled(true);
+
+    insRB->setDisabled(true);
+    crtRB->setDisabled(true);
+    updRB->setDisabled(true);
+    replRB->setDisabled(true);
+    repCrRB->setDisabled(true);
+
+
+    loadRB->setDisabled(true);
+
+    if( m_pDSQL->getDBType() == POSTGRES )
+    {
+        psqlRB->show();
+        csvRB->show();
+
+        psqlRB->setEnabled(true);
+        csvRB->setEnabled(true);
+
+    }
+
+    if(m_pDSQL->getDBType() == DB2 || m_pDSQL->getDBType() == DB2ODBC )
+    {
+        delRB->show();
+        wsfRB->show();
+        ixfRB->show();
+
+        delRB->setEnabled(true);
+        wsfRB->setEnabled(true);
+        ixfRB->setEnabled(true);
+        loadRB->setDisabled(false);
+        insRB->setDisabled(false);
+        crtRB->setDisabled(false);
+        updRB->setDisabled(false);
+        replRB->setDisabled(false);
+        repCrRB->setDisabled(false);
+
+    }
+    if( m_pDSQL->getDBType() == MARIADB )
+    {
+        ixfRB->show();
+        ixfRB->setEnabled(true);
+        ixfRB->setText("Standard");
+    }
+
 }
 
 
@@ -1544,8 +1879,9 @@ IMPORT_TYPE ImportBox::importTypeFromFile(GString file)
 
 
     if( GString(buffer, 20).occurrencesOf("IXF")) type = IMP_FILE_IXF;
+    else if(GString(buffer, 20).occurrencesOf("PMF_BASE64_Export") ) type = IMP_FILE_PSQL_OWN;
     else if( GString(buffer, 8, GString::HEX) == GString("0000020004040700") ) type = IMP_FILE_WSF;
-    else if ( memchr(buffer, '\0', size) == NULL ) type = IMP_FILE_DEL;    
+    else if ( memchr(buffer, '\0', size) == NULL ) type = IMP_FILE_DEL;        
     fclose(f);
     free(buffer);
     return type;
@@ -1559,8 +1895,16 @@ void ImportBox::setImportTypeFromFileType(GString file)
 
     if(m_pDSQL->getDBType() == POSTGRES)
     {
-        csvRB->setChecked(true);
-        csvRB->setFont(font);
+        if( importTypeFromFile(file) == IMP_FILE_PSQL_OWN )
+        {
+            psqlRB->setChecked(true);
+            psqlRB->setText("PMF Base64 (guessed)");
+        }
+        else
+        {
+            csvRB->setChecked(true);
+            csvRB->setText("CSV Format (guessed)");
+        }
     }
     else if( importTypeFromFile(file) == IMP_FILE_IXF )
     {

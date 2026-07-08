@@ -32,9 +32,14 @@ static int m_dsqlPluginCounter = 0;
 //Declared extern in header
 GString m_strDSQLPluginPath;
 
-DSQLPlugin::DSQLPlugin(DSQLPlugin const &plg): m_pIDSQL(plg.m_pIDSQL->clone())
+DSQLPlugin::DSQLPlugin(DSQLPlugin const& plg) : m_pIDSQL(plg.m_pIDSQL->clone())
 {
     deb("DSQLPlugin::CopyCtor called");
+#ifdef  QT4_DSQL
+    m_pParent = plg.m_pParent;
+    m_slotName = plg.m_slotName;
+#endif
+
     crt = plg.crt;
     destr = plg.destr;
     m_dsqlPluginCounter++;
@@ -43,6 +48,9 @@ DSQLPlugin::DSQLPlugin(DSQLPlugin const &plg): m_pIDSQL(plg.m_pIDSQL->clone())
     dsqlHandle = plg.dsqlHandle;
     m_iLoadError = 0;
     m_pGDeb = plg.m_pGDeb;
+    //QObject::connect(this, SIGNAL(sendMessage(GString)), m_pParent, m_slotName);
+    //QObject::connect(this, SIGNAL(sendMessage(GString)), m_pParent, m_slotName);
+    //plg.DSQLPlugin.currentConnectionValues();
     deb("DSQLPlugin::CopyCtor done");
     //Plugin must be loaded already
     //callLoader(plg.m_strDBTypeName);
@@ -72,7 +80,7 @@ DSQLPlugin& DSQLPlugin::operator= (DSQLPlugin const& in)
     }
     return *this;
 }
-DSQLPlugin::DSQLPlugin(GString dbName, GString file )
+DSQLPlugin::DSQLPlugin(GString dbName, GString file, QObject *parent )
 {
     //setPathEnvironment();
     m_dsqlPluginCounter++;
@@ -227,6 +235,7 @@ int DSQLPlugin::callLoader(GString dbName, GString file )
     return erc;
 
 }
+
 int DSQLPlugin::loadPlugin(GString libPath)
 {
     deb("Trying to load "+libPath);
@@ -595,6 +604,16 @@ long DSQLPlugin::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
 
 
 #ifdef  QT4_DSQL
+void DSQLPlugin::connectSlot(QObject * pPmf, const char* slotName)
+{
+
+    m_pIDSQL->connectSlot(pPmf, slotName);
+    m_slotName = slotName;
+    m_pParent  = pPmf;
+    QObject::connect(this, SIGNAL(sendMessage(GString)), pPmf, slotName);
+    //QObject::connect(this, &DSQLPlugin::sendMessage, pPmf, slotName);
+}
+
 GString DSQLPlugin::getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel)
 {
     return m_pIDSQL->getIdenticals(table, parent, pLB, autoDel);

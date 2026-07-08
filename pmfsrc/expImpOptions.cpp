@@ -64,6 +64,7 @@ ExpImpOptions::ExpImpOptions(QWidget *parent, Mode mode, CON_SET *pCS, DSQLPlugi
     else
     {        
         if( pCS->Type == _POSTGRES) createTab( "CSV options", TYP_CSV);
+        else if( pCS->Type == _MARIADB) createTab( "Options", TYP_MARIA);
         else createTab( "All files", TYP_ALL);
         if( pCS->Type == _DB2 || pCS->Type == _DB2ODBC )
         {
@@ -164,8 +165,9 @@ void ExpImpOptions::createEntries(Mode mode)
         createRow( TYP_CSV, "Delimiter", ROW_LINEEDIT, "", "default: '|'", 0);
         createRow( TYP_CSV, "Header", ROW_CHECKBOX, "", "Write columns as header. Default: No");
         createRow( TYP_CSV, "ByteaFiles", ROW_CHECKBOX, "1", "Write bytea data into seperate files. Default: Yes");
+        createRow( TYP_CSV, "TextFiles", ROW_CHECKBOX, "", "Write 'text' data into seperate files. Default: No");
         createRow( TYP_CSV, "XmlFiles", ROW_CHECKBOX, "1", "Write xml data into seperate files. Default: Yes");
-        createRow( TYP_CSV, "(Note: XML will lose its formatting when 'XmlFiles' is set to 'No')");
+        createRow( TYP_CSV, "(Note: XML and 'text' columns will lose formatting when 'XmlFiles' / 'TextFiles' is set to 'No')");
         createRow( TYP_CSV, "");
         GSeq <GString> aSeq;
         m_pDSQL->getAvailableEncodings(&aSeq);
@@ -176,6 +178,12 @@ void ExpImpOptions::createEntries(Mode mode)
 #endif
         createRow( TYP_CSV, "Linebreak", ROW_CHECKBOX, "1", "OS-specific CR/LF or LF. Default: Yes");
         createRow( TYP_CSV, "");
+
+
+        createRow( TYP_MARIA, "");
+        createRow( TYP_MARIA, "Delimiter", ROW_LINEEDIT, "", "default: '@PMF_SEP@'", 0);
+        createRow( TYP_MARIA, "LineTermination", ROW_LINEEDIT, "", "default: '@PMF_LINE_END@'", 0);
+        createRow( TYP_MARIA, "");
     }
     else if( mode == MODE_IMPORT)
     {
@@ -227,6 +235,7 @@ void ExpImpOptions::createEntries(Mode mode)
         createRow( TYP_CSV, "Header", ROW_CHECKBOX, "", "CSV file has header. Default: No");
         createRow( TYP_CSV, "ByteaFiles", ROW_CHECKBOX, "1", "Read bytea data from exported files. Default: Yes");
         createRow( TYP_CSV, "XmlFiles", ROW_CHECKBOX, "1", "Read xml data from seperate files. Default: Yes");
+        createRow( TYP_CSV, "TextFiles", ROW_CHECKBOX, "", "Read 'text' data from seperate files. Default: No");
     }
     else if( mode == MODE_LOAD || mode == MODE_LOAD_HADR )
     {
@@ -253,6 +262,14 @@ void ExpImpOptions::createEntries(Mode mode)
         createRow( TYP_LOAD, "copy yes", ROW_CHECKBOX, "", "A copy of the loaded data will be saved. Set path below. Default: NOT SET");        
         createRow( TYP_LOAD, "to ", ROW_LINEEDIT, "", "Specifies the device or directory on which the copy image will be created, default: NOT SET", 0);
         createRow( TYP_LOAD, "--- HINT: You can create the environment variable 'global_db2_hadr_path' to specify a default path (click 'Restore default' for default path)");
+
+    }
+    else if( mode == MODE_MARIADB)
+    {
+        createRow( TYP_MARIA, "");
+        createRow( TYP_MARIA, "Delimiter", ROW_LINEEDIT, "", "default: '@PMF_SEP@'", 0);
+        createRow( TYP_MARIA, "LineTermination", ROW_LINEEDIT, "", "default: '@PMF_LINE_END@'", 0);
+        createRow( TYP_MARIA, "");
     }
     else close();
 

@@ -2618,8 +2618,7 @@ int db2dcli::handleLobsAndXmls(int col, GString * out, int getFullXML, short* is
     if( lobSeq.elementAtPosition(col) == 1 || lobSeq.elementAtPosition(col) == 2) sqlColType = SQL_C_BINARY;
     else if( lobSeq.elementAtPosition(col) == 3 ) sqlColType = SQL_C_CHAR;
 
-    if( lobSeq.elementAtPosition(col) > 0 && !m_iReadCLOBs ||
-        lobSeq.elementAtPosition(col) == 1 && m_iReadCLOBs  )
+    if( lobSeq.elementAtPosition(col) > 0 && !m_iReadCLOBs || lobSeq.elementAtPosition(col) == 1 && m_iReadCLOBs  )
     {
         deb("Trying as LOCATOR");
         if( lobSeq.elementAtPosition(col) == 1 ) rc = SQLGetData(m_SQLHSTMT, col, SQL_C_BLOB_LOCATOR, buf, XML_MAX, &(ind));

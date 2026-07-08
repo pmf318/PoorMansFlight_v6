@@ -54,6 +54,8 @@
 #include <growhdl.hpp>
 #include <stdio.h>
 
+#include "sqladef.h"
+
 //Includes from QT4 Lib
 #ifdef QT4_DSQL
 #include <qlistwidget.h>
@@ -85,6 +87,9 @@ class dsqlobjExp_Imp dsqlobj
 class dsqlobj : public IDSQL
         #endif
 {
+#ifdef  QT4_DSQL
+    Q_OBJECT
+#endif
 
     class RowData
     {
@@ -200,17 +205,20 @@ private:
     GString deleteByCursor(GString filter, GString command, long deleteCount, short commitIt = 1);
 
 public:
-    VCExport      dsqlobj(short commit = 1, short setEmbrace = 1, short charForBit = 4);
+#ifdef  QT4_DSQL
+    VCExport dsqlobj(QObject *parent = nullptr);
+#else
+    VCExport dsqlobj();
+#endif
+
     VCExport      ~dsqlobj();
     VCExport      dsqlobj( dsqlobj const& o);
     VCExport      dsqlobj* clone() const;
 
-
-
     VCExport      ODBCDB getDBType(){ return DB2; }
     VCExport      GString getDBTypeName(){ return "DB2"; }
 
-    //VCExport     dsqlobj &operator=(dsqlobj aDSQL);
+    VCExport     dsqlobj &operator=(dsqlobj aDSQL);
     /******************************************************
         * Declaring allRowsSeq as public:
         * A more object-oriented way would be to use a copy constructor
@@ -221,11 +229,6 @@ public:
     GSeq <GRowHdl* > allRowsSeq;
 
     /******** Stuff for QT **********************************/
-#ifdef  QT4_DSQL
-    VCExport GString  getIdenticals(GString table, QWidget * parent, QListWidget * pLB, short autoDel);
-    VCExport GString    countOccurrences(GString table, struct sqlda * sqldaptr, QListWidget *pLB, short autoDel);
-    VCExport void     writeToLB(QListWidget * aLB, GString message);
-#endif
     VCExport GString fillChecksView(GString table, int showRaw = 0);
 
 #ifndef NO_QT
@@ -388,6 +391,19 @@ public:
     VCExport GString tabName(GString table);
     VCExport GString context(GString table);
     VCExport GString serverVersion();
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject * pPmf, const char* slotName);
+    VCExport GString    countOccurrences(GString table, struct sqlda * sqldaptr, QListWidget *pLB, short autoDel);
+    VCExport void     writeToLB(QListWidget * aLB, GString message);
+
+    signals:
+      void sendMessage(GString s);
+#endif
     ///
     /////////////////////////// TESTBED ////////////////////////////
     ///

@@ -77,7 +77,7 @@ db2dapi::db2dapi()
 {
     m_pGDB = NULL;
 }
-db2dapi::db2dapi(const db2dapi & aDBAPI)
+db2dapi::db2dapi(db2dapi const& aDBAPI)
 {
     m_pGDB = aDBAPI.m_pGDB;
 }

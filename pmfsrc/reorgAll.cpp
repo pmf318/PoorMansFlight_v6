@@ -1505,11 +1505,14 @@ void ReorgAll:: delClicked()
         {
             indexName = ""+GString(indexLV->item(pos, 2)->text()).strip("'");
             pItem = indexLV->item(pos, 4);
+            GString createStmt = indexLV->item(pos, 10)->text();
             if( pItem == NULL ) return;
             indexSchema = GString(indexLV->item(pos,1)->text());
             //if( GString(pItem->text()).occurrencesOf("PRIMARY") > 0 ) cmd = "alter table "+formTabName()+" drop constraint \""+indexSchema+"\".\""+indexName+"\""; //Primary Key
             if( GString(pItem->text()).occurrencesOf("PRIMARY") > 0 ) cmd = "alter table "+formTabName()+" drop constraint \""+indexName+"\""; //Primary Key
-            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
+            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 && createStmt.upperCase().occurrencesOf("CONSTRAINT") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
+            else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 ) cmd = "drop  index \""+indexSchema+"\"."+indexName;
+            else if (GString(pItem->text()).occurrencesOf("FOREIGN") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
             else cmd = "drop index \""+indexSchema+"\".\""+indexName+"\""; //"Ordinary" Index
         }
 		else

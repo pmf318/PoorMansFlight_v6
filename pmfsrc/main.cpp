@@ -234,9 +234,11 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
             pmf.setGeometry(getDefaultGeometry());
         }
         else
-        {     
+        {
 	
-           pmf.restoreGeometry(settings.value("geometry").toByteArray());
+           bool res = pmf.restoreGeometry(settings.value("geometry").toByteArray());
+           if( !res ) pmf.showFullScreen();
+
 /*
 #if QT_VERSION >= 0x060000
 			int lastScreenUsed = settings.value("lastScreenUsed", -1).toInt();
@@ -284,9 +286,10 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
             //!Dark if( Helper::isSystemDarkPalette() ) pmf.setColorScheme(PmfColorScheme::NewDark, pmfDarkPalette);
         }
         int x, y, w, h;
-        pmf.getGeometry(&x, &y, &w, &h);
-        printf("Geometry: x: %i, y: %i, w: %i, h: %i\n", x, y, w, h);
         pmf.show();
+        //pmf.getGeometry(&x, &y, &w, &h);
+        //printf("Geometry: x: %i, y: %i, w: %i, h: %i\n", x, y, w, h);
+
 #ifndef MAKE_VC
 
         //pmf.loginClicked();

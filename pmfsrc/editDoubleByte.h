@@ -42,6 +42,7 @@ public:
     GString data();
     int loadData();
 
+    
 private slots:
    void exitClicked();
    void saveToFileClicked();
@@ -89,6 +90,7 @@ private:
    void highlightLine(int line);
    void setCursorPosition( unsigned int line, unsigned int pos  = 0);
    void findNextTextOccurrence();
+   void loadAsLOB(GString constraint);
 };
 
 #endif

@@ -147,11 +147,11 @@ Pmf::Pmf(GDebug *pGDeb, int threaded)
     addTabButton->setIcon(icoB);
     connect(addTabButton, SIGNAL(clicked()), SLOT(addNewTab()));
     addTabButton->setToolTip(tr("Add new tab"));    
+
+/*
     reconnectTimer = new QTimer( this );
     connect( reconnectTimer, SIGNAL(timeout()), this, SLOT(reconnectTimerEvent()) );
-//    this->setMinimumSize(1024, 768);
-//    this->showFullScreen();
-    //connect(m_tabWdgt, SIGNAL(tabOrderWasChanged()), SLOT(pmfTabOrderWasChanged()));
+*/
 }
 
 Pmf::~Pmf()
@@ -182,24 +182,21 @@ Pmf::~Pmf()
 void Pmf::createInfoArea()
 {
     reconnectInfoBox = new QGroupBox();
-    //QGridLayout *reconnectInfoLayout = new QGridLayout(this);
 	QGridLayout *reconnectInfoLayout = new QGridLayout();
     QSpacerItem * spacer = new QSpacerItem(10, 10);
     reconnectInfoBox->setLayout(reconnectInfoLayout);
     reconnectInfoLE = new QLineEdit(this);
     reconnectInfoLE->setReadOnly(true   );
     reconnectInfoLE->setMinimumWidth(500);
-    printf("createInfoArea, check dark\n");
-    if( Helper::isSystemDarkPalette() ) printf("pmf::createInfoArea: is Dark\n");
-    else printf("pmf::createInfoArea: is Light\n");
     if( Helper::isSystemDarkPalette()) reconnectInfoLE->setStyleSheet("background:#55AA7F;");
     else reconnectInfoLE->setStyleSheet("background:#F6FA82;");
-
+/*
     reconnectNowBt = new QPushButton("Reconnect now");
     //reconnectNowBt ->setMaximumWidth(200);
     connect(reconnectNowBt, SIGNAL(clicked()), SLOT(reconnectNowClicked()));
+*/
     reconnectInfoLayout->addWidget(reconnectInfoLE, 0, 0);
-    reconnectInfoLayout->addWidget(reconnectNowBt, 0, 1);
+    //reconnectInfoLayout->addWidget(reconnectNowBt, 0, 1);
     reconnectInfoLayout->addItem(spacer, 0, 2);
     reconnectInfoLayout->setColumnStretch(2, 3);
 
@@ -244,13 +241,11 @@ void Pmf::reconnectNowClicked()
 }
 
 
-
-
 void Pmf::reconnectTimerEvent()
 {
     timerCount++;
     deb("timerCount: "+GString(timerCount)+", m_iReconnectWaitTime: "+GString(m_iReconnectWaitTime));
-    printf("timer: %i, timeout: %i\n", timerCount, m_iReconnectWaitTime);
+    //printf("timer: %i, timeout: %i\n", timerCount, m_iReconnectWaitTime);
     int countDown = 60*m_iReconnectWaitTime - timerCount;
     GString info = "Reconnecting in "+GString(countDown)+" seconds...";
 
@@ -1093,7 +1088,7 @@ int Pmf::loginClicked()
 	
     deb("loginClicked start");
     checkMigration();
-    reconnectTimer->stop();
+    //reconnectTimer->stop();
     reconnectInfoBox->hide();
     if( closeDBConn() > 0 ) return 0;
 
@@ -1103,6 +1098,7 @@ int Pmf::loginClicked()
 
     LoginBox * lb = new LoginBox(m_pGDeb, this);
     lb->exec();
+    //lb->show();
     m_gstrDBType = lb->DBType();
 	m_gstrDBName = lb->DBName();
     m_gstrUID =  lb->UserName();
@@ -1111,15 +1107,16 @@ int Pmf::loginClicked()
     m_gstrPort = lb->Port();
 
     deb("loginClicked, box done");
-    m_pIDSQL = lb->getConnection();
+    m_pIDSQL = lb->getConnection();    
     deb("loginClicked, creating menu...");
     if( !m_pIDSQL )
     {
         createMenu("");
         deb("loginClicked: m_pIDSQL is NULL.");
         return 1;
-    }
-    else createMenu(m_pIDSQL->getDBTypeName());
+    }    
+    m_pIDSQL->connectSlot(this, SLOT(recvMessage(GString)));
+    createMenu(m_pIDSQL->getDBTypeName());
     deb("loginClicked, check for _NO_DB...");
 	
     if( m_gstrDBName == _NO_DB ) return 1;
@@ -1182,13 +1179,14 @@ int Pmf::loginClicked()
     delete lb;
 	
 
-
+/*
     if( m_iReconnectWaitTime > 0 && m_gstrPwdCmd.length() )
     {
         timerCount = 0;
         reconnectTimer->start( 1000 );
         reconnectInfoBox->show();
     }
+*/
     //VersionCheck
     versionCheckTimer = new QTimer( this );
     connect( versionCheckTimer, SIGNAL(timeout()), this, SLOT(versionCheckTimerEvent()) );
@@ -1199,6 +1197,7 @@ int Pmf::loginClicked()
     aThread->setOwner( this );
     aThread->start();
 
+
     //checkForUpdate(1);
 //	Helper::showHintMessage(this, 1002);
 //    Helper::showHintMessage(this, 1003);
@@ -1208,8 +1207,27 @@ int Pmf::loginClicked()
 
 void Pmf::createGUI()
 {
+    /*
+    DSQLPlugin * qDSQL = new DSQLPlugin("Postgres", "", this);
+    qDSQL->connectSlot(this, SLOT(recvMessage(GString)));
+    //QObject::connect(qDSQL, &DSQLPlugin::sendMessage, this, &Pmf::recvMessage);
+    qDSQL->rollback();
 
+    DSQLPlugin * xDSQL = new DSQLPlugin(*qDSQL);
+    //QObject::connect(xDSQL, &DSQLPlugin::sendMessage, this, &Pmf::recvMessage);
+    xDSQL->commit();
+*/
 }
+
+void Pmf::recvMessage(GString s)
+{
+    reconnectInfoBox->show();
+    reconnectInfoLE->setText(s);
+    reconnectInfoLE->repaint();
+    printf("----> Got msg: %s\n", (char*) s);
+    reconnectInfoBox->hide();
+}
+
 
 void Pmf::msg(GString txt)
 {
@@ -1831,8 +1849,8 @@ void Pmf::createCheckBoxActions()
     m_actAutoLoadTable = new QAction("Auto load table", this);
     setAndConnectActions(settings, m_actAutoLoadTable, _AUTOLOADTABLE, "Y");
 
-    m_actExpandClobData = new QAction("Expand CLOB data", this);
-    setAndConnectActions(settings, m_actExpandClobData, _EXPANDCLOBDATA, "N");
+//    m_actExpandClobData = new QAction("Expand CLOB data", this);
+//    setAndConnectActions(settings, m_actExpandClobData, _EXPANDCLOBDATA, "N");
 
 
     m_mnuSettingsMenu->addSeparator();
@@ -1887,7 +1905,7 @@ void Pmf::checkBoxAction()
     else if( action == m_actCountAllRows && action->isChecked()) msg("Enabling this will do a \nSELECT COUNT(*) FROM <table>\nthe result will be displayed at the bottom in the 'info' field.\n\nBe aware that this may take a lot of time." );
     else if( action == m_actConvertGuid && action->isChecked()) msg("Enabling this will convert GUIDs between DB2, SqlServer and Postgres format.\nOnly useful when copying&pasting between those databases." );
     else if( action == m_actAutoLoadTable ) msg("- Enabled: When you select a table (from the drop-down), it will automatically load.\n- Disabled: After selecting a table, you need to click 'Open' to load it. Use this to avoid long loading times." );
-    else if( action == m_actExpandClobData ) msg("- Enabled: CLOB data will be displayed in full. Be aware that this might take a lot of memory. \n- Disabled: CLOB data will masked as 'DSQL@CLOB'\n\nReload tables after changing this setting.");
+    //else if( action == m_actExpandClobData ) msg("- Enabled: CLOB data will be displayed in full. Be aware that this might take a lot of memory. \n- Disabled: CLOB data will masked as 'DSQL@CLOB'\n\nReload tables after changing this setting.");
 
     //if( action == m_actShowCloseOnTabs)m_tabWdgt->setTabsClosable(m_tabWdgt->tabsClosable() ? false : true );
 
@@ -1918,7 +1936,7 @@ void Pmf::showEvent( QShowEvent * evt)
 #endif
     QMainWindow::showEvent(evt);
     printf("Pmf::showEvent, calling login...\n");
-    QTimer::singleShot(20, this, SLOT(callLogin()));
+    QTimer::singleShot(150, this, SLOT(callLogin()));
 }
 void Pmf::callLogin()
 {    
@@ -1992,44 +2010,41 @@ GString Pmf::checkForUpdate(int dailyCheck)
 
     GString today = QDate::currentDate().toString("yyyyMMdd");
 
-	
-    deb("LastCheck: "+GString(lastDate.asInt())+", today: "+GString(today.asInt()));
+	    deb("LastCheck: "+GString(lastDate.asInt())+", today: "+GString(today.asInt()));
     if( lastDate.asInt() >= today.asInt() && dailyCheck ) return "";
-
     dateSettings.setValue("lastUpdCheck", QDate::currentDate().toString("yyyyMMdd"));
 
-
     GString server = "leipelt.de";
-    int port = 80;
-    GString verSite = "/curver6.html";
+    int port = 80;	
 
-    GSocket sock;
+	GString getVer = "GET /curver6.html HTTP/1.1\r\n"
+	"RequestMethod: GET\r\n"
+	"Host: "+server+":"+GString(port)+"\r\n\r\n";
+	//"Host: halfbit.mooo.com:80\r\n\r\n";
+
+    GSocket sock;	
     GString data, ver, fullVer;
     sock.set_non_blocking(true);
     GStuff::startStopwatch();
-    int rc = sock.connect(server, port);
+    int rc = sock.connect(server, port, 2);
     int seconds = GStuff::getStopwatch();
     deb("Error from connect: "+GString(rc)+", waitTime: "+GString(seconds)+" seconds.");
 
     if( !rc )
     {
-        rc = sock.sendRaw("GET "+verSite+" HTTP/1.0\r\n");
-        deb("Rc send1: "+GString(rc));
-        rc = sock.sendRaw("Host: "+server+":"+GString(port)+"\r\n");
-        //deb("Rc send2: "+GString(rc));
-        rc = sock.sendRaw("\r\n"); //<- always close with \r\n, this signals end of http request
-        //deb("Rc send3: "+GString(rc));
+        rc = sock.sendRaw(getVer);
+        deb("Rc newGet: "+GString(rc));
         int lng = sock.recvRawText(&data);
-        //deb("lng: "+GString(lng));
+        deb("lng: "+GString(lng));
     }
+
     if( rc )
     {
         if( !dailyCheck ) msg("Sorry, cannot check for new version. Please go to \nwww.leipelt.org");
         return "";
-    }
+    }	
     seconds = GStuff::getStopwatch();
     //deb("Error from recRaw: "+GString(rc)+", total waitTime: "+GString(seconds)+" seconds, data: "+data);
-
 
     ver = fullVer = getVersionFromHTML(data);
     ver = ver.removeAll('.');
@@ -2173,7 +2188,6 @@ void Pmf::setFontFromSettings()
     }
 }
 
-
 GSeq <GString>* Pmf::hostVarSeq()
 {
     return &m_hostVarSeq;
@@ -2192,6 +2206,7 @@ void Pmf::bookmarkMenuClicked()
 {
     getBookmarks();
 }
+
 
 /*
 bool pmf::eventFilter(QObject* object, QEvent* event)

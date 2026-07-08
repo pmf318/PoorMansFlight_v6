@@ -198,6 +198,7 @@ public slots:
 //    void onApplicationStateChanged(Qt::ApplicationState state);
     
 private slots:
+    void recvMessage(GString s);
 	void nextTab();
 	void prevTab();	
     int closeCurrentTab();

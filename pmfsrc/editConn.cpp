@@ -110,6 +110,7 @@ void EditConn::CreateDisplay(int locked)
         m_pPwdCmdLE->setText(m_pConSet->PwdCmd);
         testConnBt->show();
         grid->addWidget(testConnBt, row, 5);
+/*
         row++;
         m_pReconnLE = new QLineEdit(this);
         m_pReconnLE->setPlaceholderText("0 (default): No reconnect");
@@ -117,7 +118,7 @@ void EditConn::CreateDisplay(int locked)
         grid->addWidget(new QLabel("Reconnect after n minutes", this), row, 2, 1, 4);
         grid->addWidget(m_pReconnLE, row, 1, 1, 1);
         m_pReconnLE->setText(GString(m_pConSet->ReconnTimeout));
-
+*/
         row++;
         grid->addWidget(new QLabel("", this), row, 0, 1, 5);
 
@@ -223,7 +224,7 @@ void EditConn::setNewCsData()
         else if( _preferSSLRB->isChecked() ) options = _CON_PREFER_SSL;
         else if( _requireSSLRB->isChecked() ) options = _CON_REQUIRE_SSL;
         m_pNewCS->PwdCmd  = m_pPwdCmdLE->text();
-        m_pNewCS->ReconnTimeout = GString(m_pReconnLE->text()).asInt();
+        m_pNewCS->ReconnTimeout = 0; //GString(m_pReconnLE->text()).asInt();
     }
 
     m_pNewCS->Type =  m_pTypeCB->currentText();

@@ -89,6 +89,8 @@
 #define DEF_IDX_FORKEY "FOREIGN KEY"
 #define DEF_IDX_UNQ "UNIQUE IDX"
 
+static GString DEF_DELIM = "@PMF_DELIM@";
+
 
 
 enum ODBCDB
@@ -119,6 +121,7 @@ enum COLTYPE
     CT_FLOAT,
     CT_GRAPHIC,
     CT_PMF_RAW,
+    CT_PMF_TXT,
     CT_BYTEA
 };
 
@@ -235,13 +238,12 @@ static GString _DBTEMPLATE    = "DbTemplate";
 #ifdef MakeIDSQL
   class IDSQLExp_ImpIDSQL 
 #else
-  class IDSQL
+  class IDSQL : public QObject
 #endif
 {
 
   public:              
- 
-    IDSQL(){} //short commit = 1, short setEmbrace = 1, short charForBit = 3
+    IDSQL(QObject *parent = nullptr){} //short commit = 1, short setEmbrace = 1, short charForBit = 3
     //IDSQL( IDSQL const & )  {  }
     virtual ~IDSQL()
     {
@@ -328,6 +330,7 @@ static GString _DBTEMPLATE    = "DbTemplate";
 
     #ifdef  QT4_DSQL
     virtual GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel) = 0;
+    virtual void connectSlot(QObject * pPmf, const char* slotName) = 0;
     #endif
     virtual GString fillChecksView(GString table, int showRaw = 0) = 0;
     virtual int forceApp(int appID) = 0;

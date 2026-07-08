@@ -1,6 +1,6 @@
 //
 //  This file is part of PMF (Poor Man's Flight), see README.PMF for details
-//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt 
+//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt
 //
 
 
@@ -25,7 +25,7 @@
    #define DllExport   __declspec( dllexport )
    #define VCExport DllExport
 #else
-   #define VCExport   
+   #define VCExport
 #endif
 //(************** Visual C++ END *****************
 
@@ -220,8 +220,8 @@ private:
     #ifndef NO_QT
     GSeq <QListViewItem*> lvItemSeq;
     VCExport GString       initAll(GString message, QListView * pLV, unsigned long maxLines );
-	VCExport GString       getIdenticals(GString table, QListBox * aLB, QLabel * info, short autoDel);
-	VCExport signed long   countLines(GString message);
+    VCExport GString       getIdenticals(GString table, QListBox * aLB, QLabel * info, short autoDel);
+    VCExport signed long   countLines(GString message);
     #endif
     /******** Stuff for QT END ******************************/
     VCExport    db2dcli();
@@ -336,10 +336,6 @@ private:
     VCExport int  getDataBases(GSeq <CON_SET*> *dbList);
     VCExport int  deleteTable(GString tableName);
     VCExport long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
-#ifdef  QT4_DSQL
-VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
-VCExport void writeToLB(QListWidget * pLB, GString message);
-#endif
     VCExport GString fillChecksView(GString table, int showRaw = 0);
     VCExport int forceApp(int appID);
     VCExport void setCLOBReader(short readCLOBData );
@@ -385,6 +381,19 @@ VCExport void writeToLB(QListWidget * pLB, GString message);
     VCExport GString tabName(GString table);
     VCExport GString context(GString table);
     VCExport GString serverVersion();
+#ifdef  QT4_DSQL
+  private:
+    QObject *m_pParent;
+    const char* m_slotName;
+  public:
+    VCExport GString  fillIndexView(GString table, QWidget* parent, QTableWidget *pWdgt);
+    VCExport void writeToLB(QListWidget * pLB, GString message);
+    VCExport GString getIdenticals(GString table, QWidget* parent, QListWidget *pLB, short autoDel);
+    VCExport  void connectSlot(QObject *, const char* ){}
+    signals:
+      void sendMessage(GString s);
+#endif
+
 };
 
 

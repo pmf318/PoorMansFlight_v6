@@ -62,7 +62,7 @@ class ExportBox : public QDialog
         void deb(GString fnName, GString txt);
 		QFont f;
 		QLineEdit *fileNameLE;
-        QRadioButton* ixfRB, *delRB, *wsfRB, *txtRB, *selRB, *allRB, *ddlRB, *csvRB;
+        QRadioButton* ixfRB, *delRB, *wsfRB, *txtRB, *selRB, *allRB, *ddlRB, *csvRB, *psqlRB;
         QPushButton *optionsB;
 		QPushButton * ok, * cancel, *getFileB;
 		GString iAction;
