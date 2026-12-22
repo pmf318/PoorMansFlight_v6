@@ -124,7 +124,7 @@ void EditBm::delClicked()
 	int pos = mainLV->currentRow();
 	if( pos < 0 ) return;
 
-	if( QMessageBox::question(this, "PMF", "Delete bokkmark '"+mainLV->item(pos, 0)->text()+"' ?", "Yes", "No", 0, 1) != 0 ) return;
+	if( QMessageBox::question(this, "PMF", "Delete bokkmark '"+mainLV->item(pos, 0)->text()+"' ?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return;
     _bookmarkSeq->removeBookmark(mainLV->item(pos, 0)->text());
 	mainLV->removeRow(mainLV->currentRow());
     SaveSeq();

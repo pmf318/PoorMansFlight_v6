@@ -110,7 +110,7 @@ static int _threadRunning;
 static IDSQL* _staticDSQL;
 static GString _gstrSQLCMD;
 static GString _gstrSQLError;
-static long _lMaxRows;
+
 
 
 TabEdit::TabEdit(DSQLPlugin * pDSQL, QTableWidget *tabWdgt, GDebug *pGDeb)
@@ -384,7 +384,7 @@ int TabEdit::canClose()
     if( GString(updLE->text()).asInt() == 0 && GString(insLE->text()).asInt() == 0 ) return 1;
 
     //if( QMessageBox::question(this, "PMF", "Unsaved changes, quit?", "Yes", "No", 0, 0, 1) )
-    if( QMessageBox::question(this, "PMF", "Unsaved changes, close this tab?", "Yes", "No", 0, 1) == 0 )
+    if( QMessageBox::question(this, "PMF", "Unsaved changes, close this tab?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton) != QMessageBox::Yes )
     {
         return 1;
     }
@@ -1782,7 +1782,6 @@ int TabEdit::chgClick()
 
     int count = 0;
     QTableWidgetItem * actItem;
-    int rowCount = mainWdgt->rowCount();
     for( int i = 0; i < mainWdgt->rowCount(); ++i)
     {
         actItem = mainWdgt->item(i, 1); //2nd column contains the action
@@ -2078,6 +2077,7 @@ void TabEdit::initDSQL(long maxRows)
     deb(__FUNCTION__, "start, set readUncommitted: "+GString(isChecked(_READUNCOMMITTED)));
     m_pMainDSQL->setReadUncommitted(isChecked(_READUNCOMMITTED));
     m_pMainDSQL->setCharForBit(m_pPMF->charForBit());
+printf("CHAR FOR BIT: %i\n", m_pPMF->charForBit());
 
     //m_pMainDSQL->setCLOBReader(isChecked(_EXPANDCLOBDATA));
 
@@ -2248,11 +2248,7 @@ void TabEdit::showData()
             }
             mainWdgt->setItem(i-1, j, pItem);
         }
-
-
-        //CRS pLine = m_pMainDSQL->allRowsSeq.setCrsToNext();
         rc = m_pMainDSQL->nextRowCrs();
-        //deb(__FUNCTION__, "pos5, set NextCRS, rc: "+GString(rc));
 
         if( apd )
         {
@@ -2334,13 +2330,13 @@ void TabEdit::showData()
 
 void TabEdit::restoreColWidths()
 {
-    if( _colWidthSeq.numberOfElements() != mainWdgt->horizontalHeader()->count() - 2 ) return;
+    if( (int)_colWidthSeq.numberOfElements() != mainWdgt->horizontalHeader()->count() - 2 ) return;
 
     GString wdgtColName, storedColName;
     for(int i = 2; i < mainWdgt->columnCount(); ++i)
     {
         wdgtColName = mainWdgt->horizontalHeaderItem(i)->text();
-        if( i > _colWidthSeq.numberOfElements()+1 ) return;
+        if( i > (int)_colWidthSeq.numberOfElements()+1 ) return;
         storedColName = _colWidthSeq.elementAtPosition(i-1)->CoName;
         if( wdgtColName == storedColName ) mainWdgt->setColumnWidth(i, _colWidthSeq.elementAtPosition(i-1)->CoLWidth);
     }
@@ -2514,12 +2510,14 @@ int TabEdit::addColorizedHints(int col, QTableWidgetItem *pItem, GString data)
     }
 
     //Display 3 rows....
+    /*
     if(data.occurrencesOf("\n"))
     {
         int height = QFontMetrics( mainWdgt->font()).height()+5;
         int count = min(data.occurrencesOf("\n")+1, 3);
         //mainWdgt->setRowHeight(pItem->row(), count*height);
-    }    
+    }
+    */
     return ret;
 }
 
@@ -2623,7 +2621,7 @@ int TabEdit::setLOBMarkers(QTableWidgetItem* pItem, GSeq <GString> *fileNameSeq,
         if( !val.length() ) continue;
         //if( GString(val[1]) == GString("'") && GString(val[val.length()]) == GString("'") ) continue;
         //if( val[(signed long)1] == '\''  && (char)val[val.length()] == '\'' ) continue;
-        if( val[1UL] == '\''  && (char)val[val.length()] == '\'' ) continue;
+        if( val[1L] == '\''  && (char)val[val.length()] == '\'' ) continue;
 
 
         if( val.strip().strip("'").strip() == "?" )
@@ -2673,7 +2671,7 @@ GString TabEdit::setLOBMarker(QTableWidgetItem* pItem, int setQuestionMark)
     }
     if( !cellDataChanged(pItem) ) return "";
     if( !val.length() ) return "";
-    if( val[1UL] == '\''  && (char)val[val.length()] == '\'' ) return "";
+    if( val[1L] == '\''  && (char)val[val.length()] == '\'' ) return "";
 
     if( val.strip().strip("'").strip() == "?" )
     {
@@ -2781,7 +2779,7 @@ GString TabEdit::updateRowViaUniqueCols(QTableWidgetItem* pItem, DSQLPlugin * pD
             changedCols++;
         }
         //WHERE CLAUSE
-        deb(__FUNCTION__, "col "+GString(i)+": oldVal: "+GString(oldVal)+", isXml: "+GString(m_pMainDSQL->isXMLCol(i))+", isLob: "+GString(m_pMainDSQL->isLOBCol(i)+", isTrunc: "+GString(m_pMainDSQL->isTruncated(pos, i))+", isLong: "+GString(m_pMainDSQL->isLongTypeCol(i))+", isGraph: "+GString(m_pMainDSQL->simpleColType(i) == CT_GRAPHIC)));
+        deb(__FUNCTION__, "col "+GString(i)+": oldVal: "+GString(oldVal)+", isXml: "+GString(m_pMainDSQL->isXMLCol(i))+", isLob: "+GString(m_pMainDSQL->isLOBCol(i))+", isTrunc: "+GString(m_pMainDSQL->isTruncated(pos, i))+", isLong: "+GString(m_pMainDSQL->isLongTypeCol(i))+", isGraph: "+GString(m_pMainDSQL->simpleColType(i) == CT_GRAPHIC));
         if( oldVal.subString(1, 6) == "@DSQL@" || m_pMainDSQL->isXMLCol(i) || m_pMainDSQL->isLOBCol(i)) continue;
         if( m_pMainDSQL->isTruncated(row, i)) continue;
         if( m_pMainDSQL->simpleColType(i) == CT_PMF_TXT) continue;
@@ -3446,7 +3444,7 @@ short TabEdit::getBlob(long pos, int* written)
 #if defined(MAKE_VC) || defined (__MINGW32__)
         outFile = GString(outFile).translate('/', '\\');
 #endif
-        int outSize;
+        long outSize;
 
         error = m_pMainDSQL->descriptorToFile(cmd, outFile, &outSize);
         if( error.length() )
@@ -3945,7 +3943,6 @@ void TabEdit::setActionsMenu(QTableWidgetItem *pItem)
     m_qaGroup->setEnabled(true);
     m_qaDelTabAll->setEnabled(true);
 
-    int x = m_pMainDSQL->simpleColType(col);
     if( m_pMainDSQL->simpleColType(col) == CT_BLOB || m_pMainDSQL->simpleColType(col) == CT_DBCLOB ) m_qaEditText->setEnabled(false);
 
     if( m_pMainDSQL->isLOBCol(col) ) //lob
@@ -4141,13 +4138,6 @@ void TabEdit::showHint(int hint, GString txt)
     hintLE->show();
 }
 
-void TabEdit::slotLabelLinkClicked(QString s)
-{
-    //#ifdef MAKE_VC
-    msg("ClickName: "+GString(s));
-    m_pPMF->getNewVersion();
-    //#endif
-}
 
 /*****************************************************
 *
@@ -4624,10 +4614,10 @@ void TabEdit::slotRightClickDeleteTable()
     if( m_pMainDSQL->getDBType() == DB2 || m_pMainDSQL->getDBType() == DB2ODBC ) out+= "\n\nHint: On large tables you should first do\nREORG+RUNSTATS (Menu->Table->Reorg etc)\nor deleting may take a LONG time.";
     out+= "\n\nContinue?";
 
-    if( QMessageBox::question(this, "PMF", out, "Yes", "No", 0, 1) == 1 ) return;
+	if( QMessageBox::question(this, "PMF", out, QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
     if(!whereClause.length() )
     {
-        if( QMessageBox::question(this, "PMF", "Really delete ALL ROWS from "+currentTable(0)+"?", "Yes", "No", 0, 1) == 1 ) return;
+        if( QMessageBox::question(this, "PMF", "Really delete ALL ROWS from "+currentTable(0)+"?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton) != QMessageBox::Yes ) return;
     }
 
     if( deleteViaFetch(currentTable(), whereClause) == 0 )
@@ -4732,13 +4722,6 @@ GString TabEdit::getItemText(QTableWidgetItem* pItem)
     return pItem->text();
 }
 
-void TabEdit::setItemText(QTableWidgetItem* pItem, GString txt)
-{
-	
-}
-
-
-
 void TabEdit::slotLineEditFilter()
 {
 
@@ -4791,8 +4774,7 @@ void TabEdit::slotLineEditFilter()
         {
             if( val.length() == 32 && val.occurrencesOf('-') == 0 ) val = Helper::convertGuid(val);
         }
-
-        int lng = 0;
+        int lng; //??
         for(int i = 1; i <= (int)m_colDescSeq.numberOfElements(); ++i)
         {
             if( i == col ) lng =  m_colDescSeq.elementAtPosition(i)->Length.asInt();
@@ -4893,9 +4875,10 @@ void TabEdit::slotDBNameSelected()
 /**************************************************************************************
 *
 **************************************************************************************/
+/********
 int TabEdit::writeHist(GString table, GString action, QTableWidgetItem*,  GString line)
 {
-    /********
+
   if( !iHistory ) return 0;
   short erc;
   long i;
@@ -4922,9 +4905,11 @@ int TabEdit::writeHist(GString table, GString action, QTableWidgetItem*,  GStrin
      if( erc == -433 ) tm("ERC -433:\nCannot write to table PMF.HISTORY: Row too long. Will proceed anyway.");
      else tm("Write History: \n"+tmpDSQL.sqlError()+"\nCommand was:\n"+cmd);
   }
-*******/
+
     return 0;
 }
+*******/
+
 GString TabEdit::histFileName()
 {
     QString home = QDir::homePath ();
@@ -4999,7 +4984,7 @@ void TabEdit::setCheckBoxValues(GSeq <CHECKBOX_ACTION *> *pMenuActionSeq)
 
 int TabEdit::isChecked(GString name)
 {
-    for(int i = 1; i <= m_pCbMenuActionSeq->numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_pCbMenuActionSeq->numberOfElements(); ++i )
     {
         if( m_pCbMenuActionSeq->elementAtPosition(i)->Name == name ) return m_pCbMenuActionSeq->elementAtPosition(i)->Action->isChecked();
     }
@@ -5232,7 +5217,7 @@ GString TabEdit::createUniqueColConstraintForItem(QTableWidgetItem* pItem, GSeq 
 * Write XML or LOB Data to selected file
 *
 ****************************************/
-int TabEdit::writeDataToFile(QTableWidgetItem* pItem, GString file, int * outSize)
+int TabEdit::writeDataToFile(QTableWidgetItem* pItem, GString file, long * outSize)
 {
     GSeq <GString> unqColSeq;
     DSQLPlugin * pDSQL = new DSQLPlugin(*m_pMainDSQL);
@@ -5286,7 +5271,7 @@ int TabEdit::writeDataToFile(QTableWidgetItem* pItem, GString file, int * outSiz
     return erc;
 }
 
-int TabEdit::writeDataToFile(GString file, int * outSize)
+int TabEdit::writeDataToFile(GString file, long * outSize)
 {
     *outSize = 0;
     GString cmd = cmdLineLE->toPlainText();
@@ -5328,7 +5313,7 @@ void TabEdit::slotRightClickSaveBlobPGSQL()
     fileList.add(name);
     lobType.add(117);
     DSQLPlugin * pDSQL = new DSQLPlugin(*m_pMainDSQL);
-    int outSize;
+    long outSize;
     GString cmd = "SAVEPGSQL "+loid;
     GString fName = name;
     GString ret = pDSQL->descriptorToFile(cmd, fName, &outSize);
@@ -5386,7 +5371,7 @@ void TabEdit::slotRightClickSaveBlob()
     QString name = QFileDialog::getSaveFileName(this, "Save", lastPath);
     if( name.isNull() ) return;
     settings.setValue("lobSavePath", name);
-    int outSize;
+    long outSize;
     writeDataToFile(pItem, name, &outSize);
 }
 
@@ -5403,7 +5388,7 @@ void TabEdit::slotRightClickOpenBlob()
     QTableWidgetItem* pItem = m_pActionItem;
     if( !pItem ) return;
     setItemSelected(pItem);
-    int outSize;
+    long outSize;
     if( pItem->text() == "NULL") return;
     GString path = Helper::tempPath();
     GString fileName = path + "PMF6_LOB.TMP";
@@ -5470,7 +5455,7 @@ void TabEdit::slotRightClickOpenBlobAs()
 
     if( !pItem ) return;
     setItemSelected(pItem);
-    int outSize;
+    long outSize;
     if( pItem->text() == "NULL") return;
     GString path = Helper::tempPath();
     GString fileName = path + "PMF6_LOB.TMP";
@@ -5649,7 +5634,7 @@ void TabEdit::slotRightClickActionShowXML()
     GString path = Helper::tempPath();
     time_t now = time(0);
     GString file = path + "PMF_XML_"+GString(now)+".TMP";
-    int outSize;
+    long outSize;
     if( pItem->text() != "NULL")
     {
         if( cmdLineLE->toPlainText().length() ) erc = writeDataToFile(file, &outSize);
@@ -5709,7 +5694,7 @@ GString TabEdit::updateLargeXML(QTableWidgetItem *pItem, GString pathToXML)
     deb(__FUNCTION__, "err: "+err);
 
     if(err.length()) return err;
-    int outSize;
+    long outSize;
     writeDataToFile(pItem, pathToXML, &outSize);
     deb(__FUNCTION__, "end");
     return err;
@@ -5818,7 +5803,7 @@ void tabEdit::PMF_QTableWidget::dropEvent(QDropEvent *event)
 
 int TabEdit::colType(GString colName)
 {
-    for(int i = 1; i <= m_pMainDSQL->numberOfColumns(); ++i )
+    for(int i = 1; i <= (int)m_pMainDSQL->numberOfColumns(); ++i )
     {
         if( colName == m_pMainDSQL->hostVariable(i) ) return colType(i);
     }
@@ -6057,7 +6042,7 @@ GString TabEdit::writeLobToTemp(QTableWidgetItem * pItem, GString * fileName, GS
     GString cmd = createSelectForThisItem(pItem, unqColSeq);
 
 
-    int outSize;
+    long outSize;
 
     GString path = Helper::tempPath()+_TMP_DIR+"/";
     QDir().mkpath(path);
@@ -6232,7 +6217,7 @@ void TabEdit::slotRightClickActionPaste()
             msg("Clipboard is empty, no rows to paste");
             return;
         }
-        if( QMessageBox::question(this, "PMF", "Pasting "+GString(count)+" row(s), continue?", "Yes", "No", 0, 1) == 1 ) return;
+        if( QMessageBox::question(this, "PMF", "Pasting "+GString(count)+" row(s), continue?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton) != QMessageBox::Yes ) return;
         for(int i = 1; i <= count; ++i)
         {
             lineSeq.elementAtPosition(i);
@@ -6337,8 +6322,12 @@ void TabEdit::setTableNameFromStmt(GString in)
     temp = temp.strip().upperCase();
     if( temp.subString(1, 6) != "SELECT") return;
     in = in.subString(temp.indexOf("FROM")+4, in.length()).strip();
-    //A JOIN statmenent: "SELECT * FROM tab1, tab2, ... WHERE...
-    if(in.occurrencesOf(",")) return;
+    //Test for JOIN statmenent: "SELECT * FROM tab1, tab2, ... WHERE...
+    //but do not ignore ORDER BY col1, col2, ....
+    long  posWhere = in.indexOf(" WHERE ");
+    long  posComma = in.indexOf(",");
+    if( posComma < posWhere ) return;
+    //if( in.occurrencesOf(" JOIN ") ) return;
 
     if( currentTable().strip().upperCase() == GString(tabName).upperCase() ) return;
     setCurrentTable(tabName);
@@ -6352,7 +6341,8 @@ void TabEdit::setTableNameFromStmt(GString in)
     if( in.occurrencesOf(" "))in = in.subString(1, temp.indexOf(" ")-1); //First blank
     else if (in.length() == 0 ) return;
 
-    //A JOIN statmenent: "SELECT * FROM tab1, tab2, ... WHERE...
+    //Test for JOIN statmenent: "SELECT * FROM tab1, tab2, ... WHERE...
+    //but do not ignore ORDER BY col1, col2, ....
     if(in.occurrencesOf(",")) return;
 
     if( currentTable().strip().upperCase() == GString(in).strip().upperCase() ) return;
@@ -6435,7 +6425,7 @@ GString TabEdit::formatText(GString text)
     if( !text.length() ) return "NULL";
     if( text.subString(1, 6) == "@DSQL@" ) return text;
     if( Helper::isSystemString(text)) return text;
-    if( text[1UL] == '\'' && text[text.length()] == '\'' )  return text;
+    if( text[1L] == '\'' && text[text.length()] == '\'' )  return text;
     return "'"+text+"'";
 }
 
@@ -6448,20 +6438,6 @@ void TabEdit::setGDebug(GDebug * gd)
 {
     if( gd == NULL ) return;
     m_pMainDSQL->setGDebug(gd);
-}
-
-void TabEdit::setCellFont(QFont *font)
-{
-
-//    int i, j;
-//    for( i = 0; i < mainWdgt->rowCount(); ++i )
-//    {
-//        for( j = 2; j < mainWdgt->columnCount(); ++j )
-//        {
-//            mainWdgt->item(i,j)->setFont(*font);
-//        }
-//    }
-//    mainWdgt->setFont(*font);
 }
 
 int TabEdit::tableHasUniqueCols(GString tableName)
@@ -6589,11 +6565,6 @@ GString TabEdit::reconnect(CON_SET *pCS)
     return m_pMainDSQL->connect(pCS);
 }
 
-
-void TabEdit::itemDoubleClicked(int row, int column)
-{
-}
-
 int TabEdit::isNewRow(QTableWidgetItem *pItem)
 {
     GString txt = mainWdgt->item(pItem->row(), 1)->text();
@@ -6622,7 +6593,6 @@ void TabEdit::createInfoArea()
 {
     reconnectInfoBox = new QGroupBox();
     QGridLayout *reconnectInfoLayout = new QGridLayout(this);
-    QSpacerItem * spacer = new QSpacerItem(10, 10);
 
     reconnectInfoBox->setLayout(reconnectInfoLayout);
     reconnectInfoLE = new QLineEdit(this);

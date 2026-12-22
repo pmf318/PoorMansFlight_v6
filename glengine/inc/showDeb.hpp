@@ -30,6 +30,7 @@ private:
     QPushButton * ok;
     QTextEdit* infoLB;
     GDebug * m_pGDebug;
+    QWidget * m_pParent;
 
 
 protected:

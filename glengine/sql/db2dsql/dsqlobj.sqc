@@ -399,14 +399,16 @@ GString dsqlobj::connect(GString dataBase, GString uid, GString pwd, GString nod
     m_strUID = uid;
     m_strPort = port;
     m_strCltEnc = "";
-    strcpy(sqlDB, dataBase.subString(1, sizeof(sqlDB)-1));
-    strcpy(sqlUID, uid.subString(1, sizeof(sqlUID)-1));
-    strcpy(sqlPWD, pwd.subString(1, sizeof(sqlPWD)-1));
+    GString::GStrcpy(sqlDB, (char*) dataBase);
+    GString::GStrcpy(sqlUID, (char*) uid);
+    GString::GStrcpy(sqlPWD, (char*) pwd);
+	tm("Connect called. DB: "+GString(sqlDB)+", uid: "+GString(sqlUID)+", pwd: "+GString(sqlPWD));
+	
 
     EXEC SQL CONNECT TO :sqlDB USER :sqlUID USING :sqlPWD;
     if( !nodeName.length() || nodeName == _HOST_DEFAULT )
     {
-        nodeName = getenv("DB2INSTANCE");
+        nodeName = GStuff::GetEnv("DB2INSTANCE");
         if( !nodeName.length() )  nodeName = "DB2"; //We're guessing here...
     }
     if( sqlca.sqlcode  )
@@ -439,7 +441,7 @@ GString dsqlobj::connect(CON_SET * pCs)
     return this->connect(pCs->DB, pCs->UID, pCs->PWD, pCs->Host, pCs->Port);
 }
 
-GString dsqlobj::reconnect(CON_SET *pCS)
+GString dsqlobj::reconnect(CON_SET *)
 {
     return connect(m_strDB, m_strUID, m_strPWD, m_strHost, m_strPort);
 }
@@ -525,7 +527,7 @@ EXEC SQL CLOSE CRS3;
         return "Length of generated statement ("+GString(message.length())+" bytes) exceeds buffer size!";
     }
 
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     tm("INT: Preparing...");
     EXEC SQL PREPARE stat1 FROM :stmt;
     iAffectedRows = sqlca.sqlerrd[2];
@@ -584,7 +586,7 @@ EXEC SQL CLOSE CRS3;
     tm("INT: Describing again...");
     if( m_iReadUncommitted )
     {
-        strcpy(stmt, message+" FOR READ ONLY WITH UR");
+        GString::GStrcpy(stmt, message+" FOR READ ONLY WITH UR");
         tm("INT: Preparing for readOnly...");
         //strcpy(stmt, message+" WITH UR");
         EXEC SQL PREPARE stat1 FROM :stmt;
@@ -626,7 +628,7 @@ EXEC SQL CLOSE CRS3;
     EXEC SQL DECLARE cur1 CURSOR FOR stat1;
     EXEC SQL OPEN cur1;
 
-    unsigned long lines = 0;
+    long lines = 0;
     if (sqlca.sqlcode ){iErrCode = sqlca.sqlcode; return "Failed to Open Cursor. ERC: "+GString(sqlca.sqlcode)+": "+sqlError();}
     tm("INT: Starting Lines...Now...");
 
@@ -711,7 +713,7 @@ short dsqlobj::init_da(struct sqlda **sqldaptr, short cols, short lobs)
     //with correct Number Of Columns.
     if( *sqldaptr ) free(*sqldaptr);
     if ((*sqldaptr = (struct sqlda *)malloc(SQLDASIZE(cols))) == NULL) return 1;
-    strncpy((*sqldaptr)->sqldaid, "SQLDA   ", sizeof((*sqldaptr)->sqldaid));
+    GString::GStrncpy((*sqldaptr)->sqldaid, "SQLDA   ", sizeof((*sqldaptr)->sqldaid));
     if( lobs ) SETSQLDOUBLED(*sqldaptr, SQLDOUBLED);
     (*sqldaptr)->sqldabc = (long) SQLDASIZE(cols);
 
@@ -1044,13 +1046,13 @@ void dsqlobj::convToSQL( GString& input )
     //Example: input = 'aString 'with' this'
     //Output should be: 'aString ''with'' this'
     GString output = "";
-    unsigned long i;
+    signed long i;
     if( input.occurrencesOf('\'') <= 2 ) return;
     input = input.strip();
     if( input[1] == '\'' && input[input.length()] == '\'')input = input.subString(2, input.length()-2);
 
     char * in = new char[input.length() + 1];
-    strcpy( in, (char*) input );
+    GString::GStrcpy( in, (char*) input );
 
     for(i=0;i < input.length();++i)
     {
@@ -1432,7 +1434,7 @@ GString dsqlobj::readGraphicData(struct sqlda* sqldaptr, short col, int offset)
         {
             //if( offset == 1 && length > 0) x = GString(((struct loc_varchar *) (sqldaptr->sqlvar[col].sqldata))->data, length, GString::DBCS);
 
-            sprintf( singleChar, "%x", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + i ) ) ;
+            GString::GSprintf( singleChar, "%x", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + i ) ) ;
             //printf("fldData(1) at %i (HEX): %s\n", i, (char*)singleChar);
 
             if( GString(singleChar).subString(3,2) != "00")
@@ -1528,7 +1530,7 @@ GString dsqlobj::readGraphicDataExp(struct sqlda* sqldaptr, short col, int offse
         }
     }
     wcBuf[i-offset] = 0;
-    size_t cSizeX = wcstombs(NULL, wcBuf, 0);
+    signed long cSizeX = (long) wcstombs(NULL, wcBuf, 0);
     char * trg = new char[cSizeX+1];
 
     wcstombs(trg, wcBuf, cSizeX);
@@ -1633,9 +1635,9 @@ GString dsqlobj::readGraphicData(struct sqlda* sqldaptr, short col, int offset)
         else
         {
 
-            sprintf( singleChar, "%x", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) ) ) ;
+            GString::GSprintf( singleChar, "%x", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) ) ) ;
             printf("fldData at %i (HEX): %s\n", i, (char*)singleChar);
-            sprintf( singleChar, "%i", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) ) ) ;
+            GString::GSprintf( singleChar, "%i", *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) ) ) ;
             printf("fldData at %i (INT): %s\n", i, (char*)singleChar);
             printf( "AsInt: %i\n",  *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) ) ) ;
             ic = *( (sqldbchar *) (sqldaptr)->sqlvar[col].sqldata + (i+offset) );
@@ -1740,7 +1742,7 @@ GString dsqlobj::currentCursor(GString filter, GString command, long curPos, sho
 
     //Prepare Filter Statement
     //FOR UPDATE somehow changes the result order. Strange.
-    strcpy( stmt, filter+" FOR UPDATE" );
+    GString::GStrcpy( stmt, filter+" FOR UPDATE" );
     //   strcpy( stmt, filter);
 
     int haveLOBs = 0;
@@ -1822,7 +1824,7 @@ GString dsqlobj::currentCursor(GString filter, GString command, long curPos, sho
             }
             else
             {
-                strcpy(stmt2, command);
+                GString::GStrcpy(stmt2, command);
                 ///if( fileList->numberOfElements() ) prepSQLDAForLOBs(&sqldaptr, fileList->elementAtPosition(1), lobType->elementAtPosition(1), 2);
 
                 EXEC SQL PREPARE statement2 FROM :stmt2;
@@ -1867,7 +1869,7 @@ GString dsqlobj::deleteByCursor(GString filter, GString command, long deleteCoun
     struct sqlda *sqldaptr = NULL;
     GString error = "";
 
-    strcpy( stmt, filter+" FOR UPDATE" );
+    GString::GStrcpy( stmt, filter+" FOR UPDATE" );
     init_da ( &sqldaptr, 1 );
 
     EXEC SQL PREPARE delByCrsStmt FROM :stmt;
@@ -1915,7 +1917,7 @@ GString dsqlobj::deleteByCursor(GString filter, GString command, long deleteCoun
     tm("deleteByCursor: Opening CRS, got errror "+GString(sqlca.sqlcode));
 
     command = command +" WHERE CURRENT OF delByCrsCRS";
-    strcpy(stmt5, command);
+    GString::GStrcpy(stmt5, command);
     EXEC SQL PREPARE delByCrsStmt_2 FROM :stmt5;
     tm("CurCrs: CMD: "+command);
 
@@ -2087,14 +2089,14 @@ short dsqlobj::bindIt(GString bndFile, GString database, GString user, GString p
     char grant[]  = "PUBLIC";
     struct sqlchar *sqcGrant;
     sqcGrant = (struct sqlchar *)malloc(strlen(grant)+sizeof (struct sqlchar));
-    sqcGrant->length = strlen(grant);
-    strncpy (sqcGrant->data, grant, strlen(grant));
+    sqcGrant->length = (int)strlen(grant);
+    GString::GStrncpy (sqcGrant->data, grant, strlen(grant));
 
     erc = 0;
     tm("bindIt connecting");
-    strcpy (sqlDB, database);
-    strcpy (sqlUID, user);
-    strcpy (sqlPWD, pwd);
+    GString::GStrcpy (sqlDB, database);
+    GString::GStrcpy (sqlUID, user);
+    GString::GStrcpy (sqlPWD, pwd);
 
     EXEC SQL CONNECT TO :sqlDB USER :sqlUID USING :sqlPWD;
     if( sqlca.sqlcode )
@@ -2152,7 +2154,7 @@ short dsqlobj::bindIt(GString bndFile, GString database, GString user, GString p
 int dsqlobj::deleteTable(GString tableName)
 {
     GString cmd = "DROP TABLE "+tableName;
-    strcpy (stmt, cmd);
+    GString::GStrcpy (stmt, cmd);
     EXEC SQL EXECUTE IMMEDIATE :stmt;
     iErrCode = sqlca.sqlcode;
     EXEC SQL COMMIT;
@@ -2160,7 +2162,7 @@ int dsqlobj::deleteTable(GString tableName)
     if( iErrCode && this->getDdlForView(tableName).length() )
     {
         cmd = "DROP VIEW "+tableName;
-        strcpy (stmt, cmd);
+        GString::GStrcpy (stmt, cmd);
         EXEC SQL EXECUTE IMMEDIATE :stmt;
         iErrCode = sqlca.sqlcode;
         EXEC SQL COMMIT;
@@ -2177,7 +2179,7 @@ void dsqlobj::mb(GString message)
 #endif
 }
 
-GString dsqlobj::fillChecksView(GString table, int showRaw)
+GString dsqlobj::fillChecksView(GString table, int )
 {
     clearCommSequences();
     GString tabSchema = this->tabSchema(table);
@@ -2307,7 +2309,7 @@ GString dsqlobj::getIdenticals(GString table, QWidget* parent, QListWidget *pLB,
     tm("GetID: Allocating dummy...");
     if ( init_da(&sqldaptr, 1) ){iErrCode = sqlca.sqlcode; return "Initial alloc of sqlda failed.";}
     tm("GetID: Dummy allocated.");
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     tm("GetID: Prepare...");
     EXEC SQL PREPARE countStat4 FROM :stmt;
     if (sqlca.sqlcode ){iErrCode = sqlca.sqlcode; return "Failed on 1st Prepare. Error: "+GString(sqlca.sqlcode)+"\n"+sqlError();}
@@ -2536,7 +2538,7 @@ GString dsqlobj::initAll(GString message, QListView * pLV, unsigned long maxLine
     if ( init_da(&sqldaptr, 1) ){iErrCode = sqlca.sqlcode; return "Initial alloc of sqlda failed.";}
     tm("EXT: Dummy allocated.");
     //if CurrentOfCursor: message += " WHERE CURRENT OF cur";
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     tm("EXT: Prepare...");
     EXEC SQL PREPARE stat2 FROM :stmt;
     iAffectedRows = sqlca.sqlerrd[2];
@@ -2606,7 +2608,7 @@ GString dsqlobj::initAll(GString message, QListView * pLV, unsigned long maxLine
     */
     tm("EXT: Describing again...cols: "+GString(sqldaptr->sqld));
     message += " FOR READ ONLY";
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     tm("EXT: Prepare...");
     EXEC SQL PREPARE stat2 FROM :stmt;
     iAffectedRows = sqlca.sqlerrd[2];
@@ -2758,7 +2760,7 @@ GString dsqlobj::getIdenticals(GString table, QListBox * aLB, QLabel * info, sho
     tm("GetID: Allocating dummy...");
     if ( init_da(&sqldaptr, 1) ){iErrCode = sqlca.sqlcode; return "Initial alloc of sqlda failed.";}
     tm("GetID: Dummy allocated.");
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     tm("GetID: Prepare...");
     EXEC SQL PREPARE countStat FROM :stmt;
     if (sqlca.sqlcode ){iErrCode = sqlca.sqlcode; return "Failed on 1st Prepare. ERC: "+GString(sqlca.sqlcode)+"\n"+sqlError();}
@@ -2911,7 +2913,7 @@ signed long dsqlobj::countLines(GString message)
 
     //Allocate with one column i.e. init_da(1)
     if ( init_da(&sqldaptr, 1) ) return 0;
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     EXEC SQL PREPARE cnStat FROM :stmt;
     if (sqlca.sqlcode ) return 0;
     sqldaptr->sqln=1;
@@ -2989,7 +2991,7 @@ signed long dsqlobj::openRS(GString message)
 
     //Allocate with one column i.e. init_da(1)
     if ( init_da(&_crsSqldaptr, 1) ) return sqlca.sqlcode;
-    strcpy(stmt, message);
+    GString::GStrcpy(stmt, message);
     EXEC SQL PREPARE crsST FROM :stmt;
     if (sqlca.sqlcode ) return sqlca.sqlcode;
     _crsSqldaptr->sqln=1;
@@ -3194,7 +3196,7 @@ int dsqlobj::uploadLongBuffer( GString cmd, GString data, int isBinary )
     int size = data.length();
     if( isBinary )size = data.length()/2;
     tm("Start upload...");
-    strcpy(sqlCommand, cmd);
+    GString::GStrcpy(sqlCommand, cmd);
     short vars = 1;
     tm(data);
     tm("Size: "+GString(data.length())+", bin: "+GString(isBinary));
@@ -3215,7 +3217,7 @@ int dsqlobj::uploadLongBuffer( GString cmd, GString data, int isBinary )
     tm("Files: "+GString(vars));
     sqlDA = (struct sqlda *) malloc (SQLDASIZE(vars));
     memset(sqlDA, 0, sizeof(sqlda));
-    strncpy(sqlDA->sqldaid, "SQLDA   ", sizeof (sqlDA->sqldaid));
+    GString::GStrncpy(sqlDA->sqldaid, "SQLDA   ", sizeof (sqlDA->sqldaid));
     /*
     strncpy(sqlDA->sqldaid, "SQLDA+  ", sizeof (sqlDA->sqldaid));
     sqlDA->sqlvar[col].sqlname.length = 8;
@@ -3282,8 +3284,8 @@ int dsqlobj::prepSQLDAForLOBs(struct SomeLOBFile *pLobFile, struct sqlda **sqlDA
     tm("prepSQLDAForLOBs, file: "+fileName+", type: "+GString(lobType)+", in col: "+GString(col));
 
 
-    strncpy(pLobFile->name, fileName, sizeof(pLobFile->name));
-    pLobFile->name_length = strlen(pLobFile->name);
+    GString::GStrncpy(pLobFile->name, fileName, sizeof(pLobFile->name));
+    pLobFile->name_length = (int)strlen(pLobFile->name);
     pLobFile->file_options = SQL_FILE_READ;
     switch(lobType)
     {
@@ -3337,7 +3339,7 @@ long dsqlobj::uploadBlob( GString cmd, GSeq <GString> *fileList, GSeq <long> *lo
     tm("Start upload...");
     //myFile * blobSrc;
     //someLOBFile blobSrc;
-    strcpy(sqlCommand, cmd);
+    GString::GStrcpy(sqlCommand, cmd);
 
 
     short vars = fileList->numberOfElements();
@@ -3351,7 +3353,7 @@ long dsqlobj::uploadBlob( GString cmd, GSeq <GString> *fileList, GSeq <long> *lo
     tm("UploadBlob: Lists are OK");
     sqlDA = (struct sqlda *) malloc (SQLDASIZE(vars));
     memset(sqlDA, 0, sizeof(sqlda));
-    strncpy(sqlDA->sqldaid, "SQLDA   ", sizeof (sqlDA->sqldaid));
+    GString::GStrncpy(sqlDA->sqldaid, "SQLDA   ", sizeof (sqlDA->sqldaid));
     sqlDA->sqldabc = (long)SQLDASIZE(vars);
     sqlDA->sqln = vars;
     sqlDA->sqld = vars;
@@ -3411,13 +3413,13 @@ long dsqlobj::uploadBlob( GString cmd, GSeq <GString> *fileList, GSeq <long> *lo
 tm("UploadBlob: "+cmd);
   tm("Start upload...");
    //myFile * blobSrc;
-   strcpy(sqlCommand, cmd);
+   GString::GStrcpy(sqlCommand, cmd);
 
    myFile blobSrc;
    short vars = fileList->numberOfElements();
  tm("Files: "+GString(vars));
    struct sqlda *sqlDA = (struct sqlda *) malloc (SQLDASIZE(vars));
-   strncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
+   GString::GStrncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
    (sqlDA)->sqldabc = (long)SQLDASIZE(vars);
    (sqlDA)->sqln = vars;
    (sqlDA)->sqld = vars;
@@ -3426,7 +3428,7 @@ tm("UploadBlob: "+cmd);
    {
        tm("File["+GString(i)+"]: "+fileList->elementAtPosition(i)+", Typ: "+GString(lobType->elementAtPosition(i)));
        //blobSrc = new myFile;
-       strcpy(blobSrc.name, fileList->elementAtPosition(i));
+       GString::GStrcpy(blobSrc.name, fileList->elementAtPosition(i));
        blobSrc.name_length = strlen(blobSrc.name);
        blobSrc.file_options = SQL_FILE_READ;
        tm("Type: "+GString(lobType->elementAtPosition(i)));
@@ -3481,11 +3483,11 @@ tm("pos7");
 long dsqlobj::uploadBlob( GString cmd, char * buffer , long size )
 {
     tm("::uploadBlob from buf start, cmd: "+cmd);
-    strcpy(sqlCommand, cmd);
+    GString::GStrcpy(sqlCommand, cmd);
 
 
     struct sqlda *sqlDA = (struct sqlda *) malloc (SQLDASIZE(1));
-    strncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
+    GString::GStrncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
     (sqlDA)->sqldabc = (long)SQLDASIZE(1);
     (sqlDA)->sqln = 1;
     (sqlDA)->sqld = 1;
@@ -3525,17 +3527,17 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
    * writeFile == 0: Read LOB into memory
    * used by "Generate DDL"
    */
-    int outSize;
+    long outSize;
     if( writeFile ) return descriptorToFile(cmd, blobFile, &outSize );
 
     short erc, idx = 0;
     short numberOfLobColumns = 1;
     short sqlDAVars = 2 * numberOfLobColumns;
     long *lenptr;
-    int length;
+    long length;
     tm("BlobCmd: "+cmd);
     struct sqlda *loc_sqlDA = (struct sqlda *) malloc (SQLDASIZE(sqlDAVars));
-    strncpy((loc_sqlDA)->sqldaid, "SQLDA   ", sizeof ((loc_sqlDA)->sqldaid));
+    GString::GStrncpy((loc_sqlDA)->sqldaid, "SQLDA   ", sizeof ((loc_sqlDA)->sqldaid));
     (loc_sqlDA)->sqldabc = (long)SQLDASIZE(sqlDAVars);
     (loc_sqlDA)->sqln = sqlDAVars;
     (loc_sqlDA)->sqld = 0;
@@ -3544,7 +3546,7 @@ long dsqlobj::retrieveBlob( GString cmd, GString &blobFile, int writeFile )
     SETSQLDOUBLED(loc_sqlDA, SQLDOUBLED);
     tm("retrieveBlob: SQLDOUBLED after set: "+GString(GETSQLDOUBLED(loc_sqlDA)));
     //Step 2: Prepare the statement...
-    strcpy(sqlGetBlob, cmd);
+    GString::GStrcpy(sqlGetBlob, cmd);
     EXEC SQL PREPARE stmt2 FROM :sqlGetBlob;
     tm("retrieveBlob: rc after prep: "+GString(SQLCODE));
     if (SQLCODE) { free(loc_sqlDA); return SQLCODE; }
@@ -3735,7 +3737,7 @@ int dsqlobj::forceApp(int appID)
     return sqlefrce( 1, &aID, SQL_ASYNCH, &sqlca );
 }
 
-GString dsqlobj::descriptorToFile( GString cmd, GString &blobFile, int *outSize )
+GString dsqlobj::descriptorToFile( GString cmd, GString &blobFile, long *outSize )
 {
     GString err = descriptorToFileNew(cmd, blobFile, outSize);
     tm("descriptorToFile, err: "+err);
@@ -3749,16 +3751,16 @@ GString dsqlobj::descriptorToFile( GString cmd, GString &blobFile, int *outSize 
     return err;
 }
 
-GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSize )
+GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, long *outSize )
 {
     short erc, idx = 0;
     short numberOfLobColumns = 1;
     short sqlDAVars = 2 * numberOfLobColumns;
     long *lenptr;
-    int length;
+    long length;
     tm("BlobCmd: "+cmd);
     struct sqlda *sqlDA = (struct sqlda *) malloc (SQLDASIZE(sqlDAVars));
-    strncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
+    GString::GStrncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
     (sqlDA)->sqldabc = (long)SQLDASIZE(sqlDAVars);
     (sqlDA)->sqln = sqlDAVars;
     (sqlDA)->sqld = 0;
@@ -3767,7 +3769,7 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
     SETSQLDOUBLED(sqlDA, SQLDOUBLED);
     tm("SQLDOUBLED after set: "+GString(GETSQLDOUBLED(sqlDA)));
     //Step 2: Prepare the statement...
-    strcpy(sqlGetBlob, cmd);
+    GString::GStrcpy(sqlGetBlob, cmd);
     EXEC SQL PREPARE stmt4 FROM :sqlGetBlob;
     iErrCode = SQLCODE;
     if (SQLCODE) { free(sqlDA); return (GString(SQLCODE)+": "+sqlError()); }
@@ -3849,7 +3851,7 @@ GString dsqlobj::descriptorToFileOld( GString cmd, GString &blobFile, int *outSi
 /*************************************************************************
 *
 *************************************************************************/
-GString dsqlobj::descriptorToFileNew( GString cmd, GString &blobFile, int *outSize )
+GString dsqlobj::descriptorToFileNew( GString cmd, GString &blobFile, long *outSize )
 {
     *outSize = 0;
     if( access(blobFile, 0) >= 0 )
@@ -3865,7 +3867,7 @@ GString dsqlobj::descriptorToFileNew( GString cmd, GString &blobFile, int *outSi
     struct sqlfile outFile;
     outFile.data_length = 0;
 
-    strcpy(outFile.name, blobFile);
+    GString::GStrcpy(outFile.name, blobFile);
     outFile.name_length = blobFile.length();
     outFile.file_options = SQL_FILE_OVERWRITE;
 
@@ -3879,7 +3881,7 @@ GString dsqlobj::descriptorToFileNew( GString cmd, GString &blobFile, int *outSi
     int idx = 0;      /*index of first and only column*/
 
     struct sqlda *sqlDA = (struct sqlda *) malloc (SQLDASIZE(sqlDAVars));
-    strncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
+    GString::GStrncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
     (sqlDA)->sqldabc = (long)SQLDASIZE(sqlDAVars);
     (sqlDA)->sqln = sqlDAVars;
     (sqlDA)->sqld = 0;
@@ -3889,7 +3891,7 @@ GString dsqlobj::descriptorToFileNew( GString cmd, GString &blobFile, int *outSi
     /*************************************************
    *  Prepare and descibe
    */
-    strcpy(sqlGetBlob, cmd);
+    GString::GStrcpy(sqlGetBlob, cmd);
     EXEC SQL PREPARE stmt3 FROM :sqlGetBlob;
     //Ignore warnings
     if (SQLCODE < 0)
@@ -4033,12 +4035,12 @@ int dsqlobj::execByDescriptor( GString cmd,
     /// typeSeq contains 462, 460, 452
     /// forBitSeq contains 1, 0, 0 (the first column is set FOR BIT DATA)
     tm("execByDescriptor, start. cmd: "+cmd);
-    strcpy(sqlCommand, cmd);
+    GString::GStrcpy(sqlCommand, cmd);
 
     short vars = dataSeq->numberOfElements();
     tm("Variables: "+GString(vars));
     struct sqlda *sqlDA = (struct sqlda *) malloc (SQLDASIZE(vars));
-    strncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
+    GString::GStrncpy((sqlDA)->sqldaid, "SQLDA   ", sizeof ((sqlDA)->sqldaid));
     (sqlDA)->sqldabc = (long)SQLDASIZE(vars);
     (sqlDA)->sqln = vars;
     (sqlDA)->sqld = vars;
@@ -4094,13 +4096,13 @@ int dsqlobj::execByDescriptor( GString cmd, GSeq <GString> *dataSeq )
     struct sqlda *pSqlda;
     short indicator = 0;
 
-    strcpy(stmt2, cmd);
+    GString::GStrcpy(stmt2, cmd);
     EXEC SQL PREPARE Stmt2 FROM :stmt2;
 
     short markers = dataSeq->numberOfElements();
 
     pSqlda = (struct sqlda *)malloc(SQLDASIZE(markers));
-    strncpy(pSqlda->sqldaid, "SQLDA   ", sizeof(pSqlda->sqldaid));
+    GString::GStrncpy(pSqlda->sqldaid, "SQLDA   ", sizeof(pSqlda->sqldaid));
     pSqlda->sqldabc = (sqlint32)SQLDASIZE(1); //?? markers?
     pSqlda->sqln = markers;
     pSqlda->sqld = markers;
@@ -4121,7 +4123,7 @@ int dsqlobj::execByDescriptor( GString cmd, GSeq <GString> *dataSeq )
         else
         {
             data = new char[size+1];
-            strcpy( data, (char*)dataSeq->elementAtPosition(i));
+            GString::GStrcpy( data, (char*)dataSeq->elementAtPosition(i));
             data[size] = 0;
             pSqlda->sqlvar[i-1].sqldata = (char*) data;
 
@@ -4164,14 +4166,14 @@ void dsqlobj::setReadUncommitted(short readUncommitted)
 
 int dsqlobj::isNumType(int pos)
 {
-    if( pos < 1 || (unsigned long)pos > sqlTypeSeq.numberOfElements() ) return 0;
+    if( pos < 1 || pos > (int)sqlTypeSeq.numberOfElements() ) return 0;
     int val = sqlTypeSeq.elementAtPosition(pos);
     if( val >= 480 && val <= 505 ) return 1;
     return 0;
 }
 int dsqlobj::isDateTime(int pos)
 {
-    if( pos < 1 || (unsigned long)pos > sqlTypeSeq.numberOfElements() ) return 0;
+    if( pos < 1 || pos > (int)sqlTypeSeq.numberOfElements() ) return 0;
     int val = sqlTypeSeq.elementAtPosition(pos);
     switch (val)
     {
@@ -4508,7 +4510,7 @@ int dsqlobj::getTriggers(GString table, GString *text)
 {
     *text = "";
     GSeq <GString> trgSeq = getTriggerSeq(table);
-    for(int i = 1; i <= trgSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)trgSeq.numberOfElements(); ++i)
     {
         *text += "\n-- Trigger #"+GString(i)+":\n"+trgSeq.elementAtPosition(i);
     }
@@ -4541,7 +4543,7 @@ void dsqlobj::setForKeyDetails(GString table, IDX_INFO* pIdx)
     fTable = reftabschema+"."+reftabname.strip("'");
     temp = this->rowElement(1, 5).strip("'").strip().removeButOne();
     GSeq<GString> fkColSeq = temp.split(' ');
-    for(int i = 1; i <= fkColSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)fkColSeq.numberOfElements(); ++i )
     {
         fk += "\""+fkColSeq.elementAtPosition(i)+"\", ";
     }
@@ -4549,7 +4551,7 @@ void dsqlobj::setForKeyDetails(GString table, IDX_INFO* pIdx)
 
     temp = this->rowElement(1, 6).strip("'").strip().removeButOne();
     GSeq<GString> pkColSeq = temp.split(' ');
-    for(int i = 1; i <= pkColSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)pkColSeq.numberOfElements(); ++i )
     {
         pk += "\""+pkColSeq.elementAtPosition(i)+"\", ";
     }
@@ -4729,7 +4731,7 @@ GSeq <IDX_INFO*> dsqlobj::getIndexeInfo(GString table)
         indexSeq.add(pIdxInfo);
     }
     //Get foreign key statements: This re-initializes (*this)
-    for( int i = 1; i <= indexSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)indexSeq.numberOfElements(); ++i )
     {
         pIdxInfo = indexSeq.elementAtPosition(i);
         setForKeyDetails(table, pIdxInfo);
@@ -4739,7 +4741,7 @@ GSeq <IDX_INFO*> dsqlobj::getIndexeInfo(GString table)
 
 int dsqlobj::minColSeparator(GString col)
 {
-    for(int i = 1; i <= col.length(); ++i)
+    for(int i = 1; i <= (int)col.length(); ++i)
     {
         if( col[i] == '+') return i;
         if( col[i] == '-') return i;
@@ -4752,7 +4754,7 @@ GString dsqlobj::getChecks(GString table, GString filter)
 {
     GSeq <GString> checksSeq = getChecksSeq(table, filter);
     GString text;
-    for(int i = 1; i <= checksSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)checksSeq.numberOfElements(); ++i)
     {
         text += checksSeq.elementAtPosition(i)+"\n";
     }
@@ -4776,7 +4778,7 @@ GSeq <GString> dsqlobj::getChecksSeq(GString table, GString filter)
     GString blobText, out, temp;
     tm("getChecksSeq, Checks: "+GString(this->numberOfRows()));
     GSeq <GString> checksSeq;
-    for( unsigned long i = 1; i <= (int)this->numberOfRows(); ++i )
+    for( unsigned long i = 1; i <= this->numberOfRows(); ++i )
     {
         out = "";
         temp = "Select text from syscat.checks where constname="+this->rowElement(i,1);
@@ -4831,7 +4833,7 @@ GString dsqlobj::setIndexColUse(GString indSchema, GString indName, IDX_INFO* pI
     dsqlobj tmpDSQL = dsqlobj(*this);
     tmpDSQL.setCLOBReader(1);
     tmpDSQL.initAll(cmd);
-    for( int i = 1; i <= tmpDSQL.numberOfRows(); ++i )
+    for( int i = 1; i <= (int)tmpDSQL.numberOfRows(); ++i )
     {
         if( pIdx->Type != DEF_IDX_PRIM ) orderType = " " + tmpDSQL.rowElement(i,2).strip("'");
         colName = tmpDSQL.rowElement(i,3) == "NULL" ? "\""+tmpDSQL.rowElement(i,1).strip("'")+"\"" : tmpDSQL.rowElement(i,3);
@@ -4882,7 +4884,7 @@ int dsqlobj::isTruncated(unsigned long row, int col)
 GString dsqlobj::cleanString(GString in)
 {	
     if( in.length() < 2 ) return in;
-    if( in[1UL] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
+    if( in[1L] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
     return in;
 }
 void dsqlobj::clearAllSequences()
@@ -5371,10 +5373,10 @@ void dsqlobj::testme()
 
     char fileName[15];
 
-    strcpy(photoFormat, "gif");
-    strcpy(fileName, "photo.GIF");
+    GString::GStrcpy(photoFormat, "gif");
+    GString::GStrcpy(fileName, "photo.GIF");
 
-    strcpy(blobFilePhoto.name, fileName);
+    GString::GStrcpy(blobFilePhoto.name, fileName);
     blobFilePhoto.name_length = strlen(blobFilePhoto.name);
 
 

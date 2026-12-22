@@ -118,11 +118,11 @@ void CatalogInfo::uncatalogItem(int colNr)
 
     if( colNr == COL_DBNAME )
     {
-        if( QMessageBox::question(this, "PMF", "Uncatalog selected databases?", "Yes", "No", 0, 1) != 0 ) return;
+        if( QMessageBox::question(this, "PMF", "Uncatalog selected databases?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return;
     }
     else if( colNr == COL_NODE )
     {
-        if( QMessageBox::question(this, "PMF", "Uncatalog selected nodes?\n(Note: Databases will be uncatalogued too)", "Yes", "No", 0, 1) != 0 ) return;
+        if( QMessageBox::question(this, "PMF", "Uncatalog selected nodes?\n(Note: Databases will be uncatalogued too)", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes) return;
     }
     else
     {
@@ -157,7 +157,7 @@ int CatalogInfo::uncatalogNode(DBAPIPlugin* pApi, GString nodeName)
 {
     if( !nodeName.strip().length() )
     {
-        if( QMessageBox::question(this, "PMF", "This appears to be a local node, uncatalog anyway (not recommended)?", "Yes", "No", 0, 1) != 0 ) return 123;
+        if( QMessageBox::question(this, "PMF", "This appears to be a local node, uncatalog anyway (not recommended)?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return 123;
     }
     GSeq <DB_INFO*> dataSeq;
     dataSeq = pApi->dbInfo();
@@ -188,7 +188,7 @@ int CatalogInfo::uncatalogDB(DBAPIPlugin* pApi, GString name, GString node)
 {
     if( !node.strip().length() )
     {
-        if( QMessageBox::question(this, "PMF", "This appears to be a local database, uncatalog anyway (not recommended)?", "Yes", "No", 0, 1) != 0 ) return 123;
+        if( QMessageBox::question(this, "PMF", "This appears to be a local database, uncatalog anyway (not recommended)?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return 123;
     }
     int erc = pApi->uncatalogDatabase(name);    
     if( erc ) tm("Could not uncatalog database "+name+", error: "+pApi->SQLError());
@@ -291,7 +291,7 @@ QTableWidgetItem * CatalogInfo::createItem(GString text)
 
 NODE_INFO * CatalogInfo::nodeFromList(GSeq<NODE_INFO*> *nodeSeq,  GString nodeName)
 {
-    for(int i = 1; i <= nodeSeq->numberOfElements(); ++i )
+    for(int i = 1; i <= (int)nodeSeq->numberOfElements(); ++i )
     {
         if( nodeSeq->elementAtPosition(i)->NodeName == nodeName ) return nodeSeq->elementAtPosition(i);
     }

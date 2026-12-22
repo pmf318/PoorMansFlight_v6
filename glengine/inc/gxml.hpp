@@ -101,6 +101,8 @@ public:
     GXml();
     GXml(GString xmlAsString);
     GXml( const GXml &x );
+    GXml &operator = (const GXml);
+
     ~GXml();
 
     void create();

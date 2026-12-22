@@ -135,7 +135,7 @@
 private:
    //struct sqlca    sqlca;
    short        m_iNumberOfColumns;
-   unsigned long m_iNumberOfRows;
+   long m_iNumberOfRows;
   // QListView  * myLV;
    unsigned long iMaxLines;
    short        iCols;
@@ -164,7 +164,7 @@ private:
    signed long    sqlErrCode;
    GString        sqlErrTxt;
    short rsIsOpen;
-   long writeToFile(GString fileName, char** buf, int len);
+   long writeToFile(GString fileName, char** buf, long len);
    long writeToFile(char* ptr, long length, GString blobFile);
    short iConnected;
    short iCommandOK;
@@ -323,7 +323,7 @@ private:
 
     VCExport void setCharForBit(int val);
 
-    VCExport GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
+    VCExport GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
     VCExport void setReadUncommitted(short readUncommitted = 1);
     VCExport short bindIt(GString , GString , GString , GString , GString ){ return 0;}
 
@@ -373,7 +373,7 @@ private:
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal){ return "";}
+    VCExport GString allPurposeFunction(GKeyVal * , GKeyVal * ){ return "";}
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

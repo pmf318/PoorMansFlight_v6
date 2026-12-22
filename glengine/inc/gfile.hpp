@@ -68,7 +68,9 @@ private:
    void tm(GString  message);
    GDebug * m_pGDeb;
    int seqToFile(GSeq <GString> * aSeq, GString mode);
-   int fillSeq(GString fName);
+   int fillSeq();
+   //FILE * gFopen(GString fileName, GString mode);
+   
 
 public:
    VCExport   GString version();
@@ -96,6 +98,7 @@ public:
    VCExport   GString lineAtCrs();
    VCExport   int addLineForOS(GString line);
    VCExport   static int fileExists(GString file);
+   VCExport    static FILE * gFopen(GString fileName, GString mode);
 
 };
 #endif

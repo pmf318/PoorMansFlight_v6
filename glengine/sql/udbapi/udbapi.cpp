@@ -178,7 +178,7 @@ tm("Start initSN, node: "+nodeName);
 
   if( !nodeName.length() ) 
   {
-      nodeName = getenv("DB2INSTANCE");
+      nodeName = GStuff::GetEnv("DB2INSTANCE");
       if( !nodeName.length() )  nodeName = "DB2"; //We're guessing here...
   }
   //This apparently fucks up the monitor results for dynSQL on remote instances...

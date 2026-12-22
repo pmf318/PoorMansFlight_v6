@@ -26,6 +26,13 @@
 #include <QDate>
 #include <QProcess>
 #include <QtGlobal>
+
+#include <QFile>
+#include <QByteArray>
+#include <QDataStream>
+#include <QStringList>
+#include <QDebug>
+
 #if QT_VERSION > 0x060500
 #include <QStyleHints>
 #endif
@@ -207,7 +214,7 @@ int Helper::fileIsUtf8(GString filename)
 
     //printf("Start, in: %s\n", (char*) filename);
 
-    file=fopen(filename,"rb");
+    file=GFile::gFopen(filename,"rb");
     if (!file) return 0 ;
     char buffer[4];
     fread(buffer,sizeof(buffer),1,file);
@@ -256,11 +263,18 @@ int Helper::uncompressGZ(GString fileName)
 
 bool Helper::dataIsXML(QByteArray * array)
 {
-
+	QDomDocument doc;
     if( array->length() )
     {
-        QDomDocument doc;
+#if QT_VERSION >= 0x060000    
+		
+		QDomDocument::ParseResult res = doc.setContent(*array);
+		if( GString(res.errorMessage).length() ) return false;
+		else return true;
+#else
         return doc.setContent(*array, false);
+#endif	
+
     }
     return false;
 }
@@ -268,7 +282,7 @@ bool Helper::dataIsXML(QByteArray * array)
 int Helper::convertBase64toPNG(GString fileName, GString *newExt)
 {
     *newExt = "";
-    FILE *dataFile = fopen(fileName, "rb");
+    FILE *dataFile = GFile::gFopen(fileName, "rb");
     if( !dataFile ) return 1;
     fseek(dataFile, 0, SEEK_END);
     long fsize = ftell(dataFile);
@@ -278,7 +292,7 @@ int Helper::convertBase64toPNG(GString fileName, GString *newExt)
         return 2;
     }
     fseek(dataFile, 0, SEEK_SET);
-    char *data = (char*)malloc(fsize + 1);
+    unsigned char *data = (unsigned char*)malloc(fsize + 1);
     fread(data, 21, 1, dataFile);
     if( GString(data).subString(1, 21) == "data:image/png;base64" ) *newExt = "PNG";
     else if( GString(data).subString(1, 21) == "data:image/jpg;base64" ) *newExt = "JPG";
@@ -292,12 +306,12 @@ int Helper::convertBase64toPNG(GString fileName, GString *newExt)
     fread(data, fsize, 1, dataFile);
     fclose(dataFile);
     unsigned char *out = (unsigned char*)malloc(fsize/4*3);
-    size_t outLen = fsize/4*3;
+    long outLen = fsize/4*3;
     int rc = GStuff::base64_decode(data+22, fsize-22, out, &outLen);
     if( !rc )
     {
         remove(fileName);
-        dataFile = fopen(fileName, "wb");
+        dataFile = GFile::gFopen(fileName, "wb");
         fwrite(out, 1, outLen, dataFile);
         fclose(dataFile);
     }
@@ -378,7 +392,7 @@ int Helper::findNextSortToken(GString in)
 {
     in = in.subString(2, in.length()).strip();
     if( in.occurrencesOf('+') == 0 && in.occurrencesOf('-') == 0 && in.occurrencesOf('*') == 0 ) return in.length()+1;
-    for( int i = 1; i <= in.length(); ++i )
+    for( int i = 1; i <= (int) in.length(); ++i )
     {
         if( in[i] == '+' || in[i] == '-' || in[i] == '*' ) return i;
     }
@@ -659,10 +673,10 @@ GString Helper::formatItemText(DSQLPlugin * pDSQL, QTableWidgetItem * pItem)
     if( pDSQL->isDateTime(colNr) )
     {
         if( GString(text).upperCase().occurrencesOf("CURRENT") ) return text;
-        else if( text[1UL] == '\'' && text[text.length()] == '\'' )  return text;
+        else if( text[1L] == '\'' && text[text.length()] == '\'' )  return text;
         return "'"+text+"'";
     }
-    if( text[1UL] == '\'' && text[text.length()] == '\'' )  return text;
+    if( text[1L] == '\'' && text[text.length()] == '\'' )  return text;
     return "'"+text+"'";
 }
 
@@ -774,7 +788,7 @@ void Helper::setGeometry(QDialog *qd, GString key)
     QRect qr = dummy.geometry();
 
     //Fallback
-    if( qr.x() + qr.width() < 0 || qr.y() + qr.height() < 0 || qr.x() > screenGeometry.width() || qr.y() > screenGeometry.height())
+    if( qr.x() + qr.width() < 0 || qr.y() + qr.height() < 0 || qr.x()+30 >= screenGeometry.width() || qr.y()+30 >= screenGeometry.height())
     //if( qr.y() + qr.height() > screenGeometry.height() || qr.x() + qr.width() >screenGeometry.width() || qr.x() < 0 || qr.y() < 0 )
     {
         return;
@@ -843,7 +857,7 @@ int Helper::runStuffInProcess(GString cmd, GString &res, GString &err)
 	}
 	cmd = argList.elementAtPosition(1);
     //printf("cmd: %s\n", (char*) cmd);
-	for( int i = 2; i <= argList.numberOfElements(); ++i )
+    for( int i = 2; i <= (int)argList.numberOfElements(); ++i )
 	{
 		qList.append(argList.elementAtPosition(i));
 	}	
@@ -989,6 +1003,110 @@ GString Helper::getSensibleStyle()
     //printf("Helper::getSensibleStyle(), final, returning %s\n", (char*) prevStyle);
     return prevStyle;
 }
+void  Helper::compressMultipleFiles(const QStringList &filePaths, const QString &outputPath)
+{
+    QByteArray rawData;
+    QDataStream out(&rawData, QIODevice::WriteOnly);
+
+    // Pack file paths and their contents
+    for (const QString &path : filePaths) {
+        QFile file(path);
+        if (file.open(QFile::ReadOnly)) {
+            out << path; // Store the original file path/name
+            out << file.readAll(); // Store the file data
+            file.close();
+        }
+    }
+
+    // Compress the combined data (level 9 is maximum compression)
+    QByteArray compressedData = qCompress(rawData, 9);
+
+    // Save to disk
+    QFile outputFile(outputPath);
+    if (outputFile.open(QFile::WriteOnly)) {
+        outputFile.write(compressedData);
+        outputFile.close();
+    }
+}
+
+bool Helper::decompressMultipleFiles(const QString &archivePath, const QString &outputDir)
+{
+    GString temp = outputDir;
+    printf("OUT(1): %s\n", (char*) temp);
+    // 1. Open and read the compressed archive file
+    QFile archiveFile(archivePath);
+    if (!archiveFile.open(QIODevice::ReadOnly)) {
+        qWarning() << "Failed to open archive file for reading:" << archivePath;
+        return false;
+    }
+
+    QByteArray compressedData = archiveFile.readAll();
+    archiveFile.close();
+
+    // 2. Decompress the data using qUncompress    
+    QByteArray decompressedData = qUncompress(compressedData);
+    if (decompressedData.isEmpty()) {
+        qWarning() << "Decompression failed or archive data is empty.";
+        return false;
+    }
+
+    // 3. Ensure the destination output directory exists
+    QDir dir;
+    if (!dir.mkpath(outputDir)) {
+        qWarning() << "Failed to create output directory:" << outputDir;
+        return false;
+    }
+
+
+    // 4. Stream out the structured file payloads
+    QDataStream in(&decompressedData, QIODevice::ReadOnly);
+    //!!in.setVersion(QDataStream::Qt_6_0); // Must match the version used to compress
+
+    while (!in.atEnd()) {
+        QString fileName;
+        QByteArray fileData;
+
+        // Extract the file metadata and data payload sequentially
+        in >> fileName;
+        in >> fileData;
+
+        // Check for read stream errors
+        if (in.status() != QDataStream::Ok) {
+            qWarning() << "Data stream error encountered during extraction.";
+            return false;
+        }
+
+        // Construct the full absolute extraction path
+        QFileInfo outFileInfo(fileName);
+        QString fullOutputPath = outputDir+"/"+outFileInfo.fileName();
+        temp = fileName;
+        printf("OUT: %s\n", (char*) temp);
+
+        temp = fullOutputPath;
+        printf("OUT: %s\n", (char*) temp);
+
+        // Optional: Create nested folders if the filename contains subdirectories
+        QFileInfo fileInfo(fullOutputPath);
+        if (!dir.mkpath(fileInfo.absolutePath())) {
+            qWarning() << "Failed to create nested directory:" << fileInfo.absolutePath();
+            return false;
+        }
+
+        // Write the individual file to disk
+        QFile outFile(fullOutputPath);
+        qWarning() << "open output file for writing:" << fullOutputPath;
+        if (!outFile.open(QIODevice::WriteOnly)) {
+            qWarning() << "Failed to open output file for writing:" << fullOutputPath;
+            return false;
+        }
+
+        outFile.write(fileData);
+        outFile.close();
+    }
+
+    return true;
+}
+
 
 /*
 int Helper::convertFileToCodePage(GString inFile, GString outFile, GString codec)

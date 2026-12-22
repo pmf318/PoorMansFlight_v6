@@ -89,7 +89,7 @@ Pmf::Pmf(GDebug *pGDeb, int threaded)
 {	
 	//QStyleHints styleHints = this->styleHints();
 
-    aThread = NULL;
+    versionCheckThread = NULL;
     m_pGDeb = pGDeb;
     m_iThreaded = threaded;
     m_iForceClose = 0;
@@ -116,6 +116,7 @@ Pmf::Pmf(GDebug *pGDeb, int threaded)
     m_mnuMelpMenu = new QMenu("Help", this);
     //m_pDB2Menu = NULL;
     m_pIDSQL = NULL;
+    m_iCharForBit = DATA_AUTO;
     connect( m_tabWdgt, SIGNAL( currentChanged ( int ) ), this, SLOT( curTabChg(int) ) );
 
 	m_iCurrentTab = -1;
@@ -307,66 +308,10 @@ GString Pmf::getPwdFromCmd(GString cmd, GString *pwd)
     return err;
 }
 
-void Pmf::versionCheckTimerEvent()
-{
-    if( !aThread ) return;
-
-    if( !aThread->isAlive())
-    {
-        versionCheckTimer->stop();
-    }
-    if( m_gstrCurrentVersion.length() )
-    {
-        versionCheckTimer->stop();
-        QSettings settings(_CFG_DIR, "pmf6");
-        GString ver = m_gstrCurrentVersion.removeAll('.');
-        settings.setValue("LastCheckedVer", QString((char*)ver));
-        return;
-    }
-
-
-    /***************** DEAD CODE AHEAD *******************************/
-    if( m_gstrCurrentVersion.length() )
-    {
-        versionCheckTimer->stop();
-        if( m_gstrCurrentVersion == "?" )
-        {
-            QSettings dateSettings(_CFG_DIR, "pmf6");
-            int reply = QMessageBox::question(this, "Versioncheck", "Do you want to allow PMF to check for updates?\n"
-                                              "(to change this later, go to menu->Settings)",  QMessageBox::Yes|QMessageBox::No);
-            if( reply == QMessageBox::No)
-            {
-                dateSettings.setValue("checksEnabled", "N");
-                m_actVersionCheck->setChecked(false);
-                return;
-            }
-            else dateSettings.setValue("checksEnabled", "Y");
-            return;
-        }
-        QMessageBox msgBox(this);
-        msgBox.setWindowTitle("New version");
-//#ifdef MAKE_VC
-//        msgBox.setInformativeText("There is a new version ("+m_gstrCurrentVersion+") available. \nDo you want to install it? ");
-//        msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-//        msgBox.setDefaultButton(QMessageBox::Yes);
-//        int ret = msgBox.exec();
-//        if( ret == QMessageBox::Yes)
-//        {
-//            getNewVersion();
-//        }
-//#else
-        msgBox.setTextFormat(Qt::RichText);   //this is what makes the links clickable
-        msgBox.setText("Hint: A new version ("+m_gstrCurrentVersion+") is available at <a href='http://leipelt.org/downld.html'>www.leipelt.org</a>");
-        msgBox.exec();
-//#endif
-
-    }
-}
-
 void Pmf::MyThread::run()
 {
     GStuff::dormez(5000);
-    myPmf->m_gstrCurrentVersion = myPmf->checkForUpdate(1);
+    myPmf->m_gstrCurrentVersion = myPmf->getPmfCurrentRelease();
 }
 
 void Pmf::setConnectionColor()
@@ -401,7 +346,7 @@ QMenu * Pmf::createStyleMenu()
     QStringList styles;
     styles = QStyleFactory::keys();
     m_stylesMenu = new QMenu("Style", this);
-    QAction *pLightAction, *pDarkAction;
+    QAction *pLightAction;
     QSettings settings(_CFG_DIR, "pmf6");
     GString prevStyle = Helper::getSensibleStyle();
 	printf("Pmf::createStyleMenu(): Got %s as sensible style\n", (char*) prevStyle);
@@ -433,6 +378,7 @@ QMenu * Pmf::createStyleMenu()
     }
     printf("createStyleMenu pos1\n");
 #if QT_VERSION >= 0x060500
+    QAction *pDarkAction;
     //Also add "FUSION - DARK" for Windows if Windows is set to DarkMode
     m_stylesMenu->addSeparator();
     for (int i = 0; i < styles.size(); ++i)
@@ -571,10 +517,6 @@ void Pmf::createMenu(GString dbTypeName)
 {
 	deb("createMenu start");
     //if( !m_pIDSQL ) return;
-	int dbt;
-    if( dbTypeName == "DB2" ) dbt = 1;
-    else if( dbTypeName == "Postgres" ) dbt = 2;
-    else dbt = 3;
 	
 
     menuBar()->clear();
@@ -621,41 +563,49 @@ void Pmf::createMenu(GString dbTypeName)
     }
     deb("createMenu (3)");
     m_mnuMainMenu->addSeparator();
+	
+#if QT_VERSION >= 0x060000    	
+	m_mnuMainMenu->addAction("New Tab", QKeySequence(Qt::CTRL | Qt::Key_T), this, SLOT(createNewTab()));
+    m_mnuMainMenu->addAction("Previous Tab", QKeySequence(QKeySequence::PreviousChild), this, SLOT(prevTab()));
+    m_mnuMainMenu->addAction("New Tab", QKeySequence(Qt::CTRL | Qt::Key_T), this,SLOT(createNewTab()) );
+    m_mnuMainMenu->addAction("Close Tab", QKeySequence(Qt::CTRL | Qt::Key_W), this, SLOT(closeCurrentTab()));
+	
+#else	
     m_mnuMainMenu->addAction("Next Tab", this, SLOT(nextTab()), QKeySequence(QKeySequence::NextChild));
     m_mnuMainMenu->addAction("Previous Tab", this, SLOT(prevTab()), QKeySequence(QKeySequence::PreviousChild));
-
-    //QShortcut* scPrev = new QShortcut(QKeySequence::PreviousChild, this);
-    //connect(scPrev, SIGNAL(activated()), this, SLOT(prevTab()));
-    deb("createMenu (4)");
     m_mnuMainMenu->addAction("New Tab",this,SLOT(createNewTab()), QKeySequence(Qt::CTRL + Qt::Key_T) );
     m_mnuMainMenu->addAction("Close Tab", this, SLOT(closeCurrentTab()), QKeySequence(Qt::CTRL + Qt::Key_W));
+#endif	
     m_mnuMainMenu->addSeparator();
-    if( dbt == 1 ) m_mnuMainMenu->addAction("Catalog DBs and Nodes", this, SLOT(catalogDBs()));
+    if( m_pIDSQL->getDBType() == DB2 ) m_mnuMainMenu->addAction("Catalog DBs and Nodes", this, SLOT(catalogDBs()));
     m_mnuMainMenu->addAction("Query DB", this, SLOT(queryDB()));
     m_mnuMainMenu->addAction("Drop tables", this, SLOT(deleteTable()));
     m_mnuMainMenu->addAction("Create DDLs", this, SLOT(createDDLs()));
     m_mnuMainMenu->addAction("Find identical rows", this, SLOT(findIdenticals()));
     deb("createMenu (5)");
-    if( dbt == 1 ) m_mnuMainMenu->addAction("Table spaces", this, SLOT(getTabSpace()));
-    if( dbt == 1 ) m_mnuMainMenu->addAction("Table sizes", this, SLOT(tableSizes()));
-    if( dbt == 1 ) m_mnuMainMenu->addAction("Database info", this, SLOT(showDatabaseInfo()));
+    if( m_pIDSQL->getDBType() == DB2 )
+    {
+        m_mnuMainMenu->addAction("Table spaces", this, SLOT(getTabSpace()));
+        m_mnuMainMenu->addAction("Table sizes", this, SLOT(tableSizes()));
+        m_mnuMainMenu->addAction("Database info", this, SLOT(showDatabaseInfo()));
+    }
     deb("createMenu (6)");
     m_mnuMainMenu->addSeparator();
     m_mnuMainMenu->addAction("Exit",this,SLOT(quitPMF()));
     deb("createMenu (7)");
     //Administration
     const char * nought = ""; //resolution probs on Manjaro
-    if( dbt == 1 ) m_mnuAdmMenu->addAction("Snapshot", this, SLOT(snapShot()));
-    else if( dbt == 2 ) m_mnuAdmMenu->addAction("Monitor", this, SLOT(snapShot()));
+    if( m_pIDSQL->getDBType() == DB2 ) m_mnuAdmMenu->addAction("Snapshot", this, SLOT(snapShot()));
+    else if( m_pIDSQL->getDBType() == POSTGRES ) m_mnuAdmMenu->addAction("Monitor", this, SLOT(snapShot()));
     else m_mnuAdmMenu->addAction("<DB2 only>", this, nought);
 
     //Table stuff
     deb("createMenu (8)");
     m_mnuTableMenu->addAction("Export", this, SLOT(exportData()));
-    if( dbt == 1 || m_pIDSQL->getDBType() == MARIADB ) m_mnuTableMenu->addAction("Import and Load", this, SLOT(importData()));
+    if( m_pIDSQL->getDBType() == DB2 || m_pIDSQL->getDBType() == MARIADB ) m_mnuTableMenu->addAction("Import and Load", this, SLOT(importData()));
     else if( m_pIDSQL->getDBType() == POSTGRES ) m_mnuTableMenu->addAction("Import", this, SLOT(importData()));
     m_mnuTableMenu->addSeparator();
-    if( dbt == 1 )
+    if( m_pIDSQL->getDBType() == DB2 )
     {
         m_mnuTableMenu->addAction("Delete table contents", this, SLOT(deleteTableContents()));
         m_mnuTableMenu->addSeparator();
@@ -671,7 +621,7 @@ void Pmf::createMenu(GString dbTypeName)
 
     deb("createMenu (10)");
     //m_mnuSettingsMenu->addMenu(createStyleMenu());
-    if( dbt == 1 ) m_mnuSettingsMenu->addMenu(createCharForBitMenu());
+    if( m_pIDSQL->getDBType() == DB2 ) m_mnuSettingsMenu->addMenu(createCharForBitMenu());
     m_mnuSettingsMenu->addMenu(createRestoreMenu());
 
     createCheckBoxActions();
@@ -742,11 +692,6 @@ void Pmf::setStyle()
 	settings.setValue("style", action->text());	
 
     QList<QWidget*> widgets = this->findChildren<QWidget*>();
-    foreach (QWidget* w, widgets)
-    {
-		
-        //!DARK w->setPalette(m_qPalette);
-    }
     if( GString(action->text()).occurrencesOf(_DARK_THEME))msg("Note: DarkMode will only work when DarkMode is enabled system-wide.\nChanges take effect after restarting PMF");
     else msg("Changes take effect after restarting PMF");
 }
@@ -1177,31 +1122,9 @@ int Pmf::loginClicked()
 	deb("loginClicked, got connInfo.");
     lb->close();
     delete lb;
-	
-
-/*
-    if( m_iReconnectWaitTime > 0 && m_gstrPwdCmd.length() )
-    {
-        timerCount = 0;
-        reconnectTimer->start( 1000 );
-        reconnectInfoBox->show();
-    }
-*/
-    //VersionCheck
-    versionCheckTimer = new QTimer( this );
-    connect( versionCheckTimer, SIGNAL(timeout()), this, SLOT(versionCheckTimerEvent()) );
-    versionCheckTimer->start( 1000 );
-
-
-    aThread = new MyThread;
-    aThread->setOwner( this );
-    aThread->start();
-
-
-    //checkForUpdate(1);
-//	Helper::showHintMessage(this, 1002);
-//    Helper::showHintMessage(this, 1003);
-	deb("loginClicked OK");
+    versionCheckThread = new MyThread;
+    versionCheckThread->setOwner( this );
+    versionCheckThread->start();
     return 0;
 }
 
@@ -1288,23 +1211,6 @@ void Pmf::setConnections()
     delete foo;
 }
 
-void Pmf::getNewVersion()
-{
-    if( m_pDownloader ) return;
-
-    m_pDownloader = new Downloader(m_pGDeb);
-
-    connect(m_pDownloader, SIGNAL (downloadCompleted()), SLOT (handleDownloadResult()));
-    //connect(m_pDownloader, SIGNAL (downloadFailed()), SLOT (downloadFailed));
-    disconnect( versionCheckTimer, SIGNAL(timeout()), this, SLOT(versionCheckTimerEvent()) );
-    versionCheckTimer->start(500);
-    connect( versionCheckTimer, SIGNAL(timeout()), this, SLOT(checkDownloadSize()) );
-    downloadInfoBox->show();
-    downloadInfoLE->setText("Dowloading");
-    remove( newVersionFileLocation() );
-    m_pDownloader->getPmfSetup();
-}
-
 void Pmf::downloadCancelled()
 {
     deb("pmf::cancelClicked\n");
@@ -1327,36 +1233,6 @@ void Pmf::checkDownloadSize()
     else downloadInfoLE->setText("Connecting (this may take a while)...");
 }
 
-void Pmf::handleDownloadResult()
-{
-    versionCheckTimer->stop();
-    downloadInfoBox->hide();
-    if( m_pDownloader )
-    {
-        if( m_pDownloader->downloadedSize() < 0 )
-        {
-            msg("Download failed.");
-            delete m_pDownloader;
-            m_pDownloader = 0;
-            return;
-        }
-    }
-    downloadInfoBox->hide();
-    if( m_pDownloader ) delete m_pDownloader;
-    m_pDownloader = 0;
-
-#if defined(MAKE_VC)
-
-    GString fileName = newVersionFileLocation();
-    int rc = (int)ShellExecute(0, 0, fileName, 0, 0 , SW_SHOW );
-    if( rc < 32 )
-    {
-        QProcess * qp = new QProcess(this);
-        QString prog = "RUNDLL32.EXE SHELL32.DLL,OpenAs_RunDLL "+fileName;
-        qp->start(prog);
-    }
-#endif
-}
 
 void Pmf::showInfo()
 {
@@ -1648,12 +1524,14 @@ void Pmf::setPmfFont()
         this->repaint();
         QCoreApplication::processEvents();
         msg("Please restart PMF for changes to take effect.");
+        /*)
         for( int i = 0; i < m_tabWdgt->count(); ++i )
         {
             QWidget* pWdgt = m_tabWdgt->widget(i);
             TabEdit * pTE = (TabEdit*) pWdgt;
             //pTE->setCellFont(&font);
         }
+        */
         QSettings settings(_CFG_DIR, "pmf6");
         settings.setValue("font", font.toString());
 //        m_mnuMainMenu->setFont(font);
@@ -1911,7 +1789,7 @@ void Pmf::checkBoxAction()
 
     //Save in settings
     CHECKBOX_ACTION* pAction;
-    for(int i = 1; i <= m_cbMenuActionSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_cbMenuActionSeq.numberOfElements(); ++i )
     {
         pAction = m_cbMenuActionSeq.elementAtPosition(i);
         settings.setValue( pAction->Name , pAction->Action->isChecked() ? "Y" : "N" );
@@ -1947,12 +1825,11 @@ void Pmf::callLogin()
 void Pmf::showDebug()
 {
     m_pGDeb->setParent(this);
-    for( int i = 0; i < m_tabWdgt->count(); ++i )
-    {
-        QWidget* pWdgt = m_tabWdgt->widget(i);
-        TabEdit * pTE = (TabEdit*) pWdgt;
-        //!!pTE->setGDebug(m_pGDeb);
-    }
+
+//    for( int i = 0; i < m_tabWdgt->count(); ++i )
+//    {
+//        QWidget* pWdgt = m_tabWdgt->widget(i);
+//    }
 }
 void Pmf::showHelp()
 {	
@@ -1984,85 +1861,59 @@ GString Pmf::histTableName()
     return "";
 }
 
-
-GString Pmf::checkForUpdate(int dailyCheck)
+GString Pmf::getPmfCurrentRelease()
 {
-
-
-
-    //This runs in a Thread. Do not call deb(...) here while the DebOutputWindow is open.
-    deb("checkForUpdate start");
-    QSettings dateSettings(_CFG_DIR, "pmf6");
-    GString lastDate  = dateSettings.value("lastUpdCheck", "").toString();
-    GString lastVer   = dateSettings.value("lastVerCheck", "").toString();
-    GString checksEnabled = dateSettings.value("checksEnabled", "?").toString();
-
-
-    //Do not check.
-    deb("Enabled: "+checksEnabled+", daily: "+GString(dailyCheck));
-    if( checksEnabled == "N" && dailyCheck) return "";
-    if( checksEnabled == "?" )
-    {
-        return checksEnabled;
-    }
-    deb("checkForUpdate lastVer: "+lastVer+", PMF_VER: "+GString(PMF_VER));
-    if(!lastVer.length())lastVer = GString(PMF_VER);
-
-    GString today = QDate::currentDate().toString("yyyyMMdd");
-
-	    deb("LastCheck: "+GString(lastDate.asInt())+", today: "+GString(today.asInt()));
-    if( lastDate.asInt() >= today.asInt() && dailyCheck ) return "";
-    dateSettings.setValue("lastUpdCheck", QDate::currentDate().toString("yyyyMMdd"));
-
-    GString server = "leipelt.de";
-    int port = 80;	
-
-	GString getVer = "GET /curver6.html HTTP/1.1\r\n"
-	"RequestMethod: GET\r\n"
-	"Host: "+server+":"+GString(port)+"\r\n\r\n";
-	//"Host: halfbit.mooo.com:80\r\n\r\n";
-
-    GSocket sock;	
-    GString data, ver, fullVer;
+    printf("Pmf::getPmfCurrentReleas start\n");
+    GSocket sock;
+    GString data;
     sock.set_non_blocking(true);
     GStuff::startStopwatch();
+    GString server = "leipelt.de";
+    int port = 80;
+
     int rc = sock.connect(server, port, 2);
     int seconds = GStuff::getStopwatch();
+    GString getVer = "GET /curver6.html HTTP/1.1\r\nHost: "+server+"\r\nConnection: close\r\n\r\n";
+    //GString getVer = "GET /curver6.html HTTP/1.1\r\n\r\n";
     deb("Error from connect: "+GString(rc)+", waitTime: "+GString(seconds)+" seconds.");
-
+    printf("Pmf::getPmfCurrentRelease rc connect: %i\n", rc);
     if( !rc )
     {
         rc = sock.sendRaw(getVer);
         deb("Rc newGet: "+GString(rc));
         int lng = sock.recvRawText(&data);
         deb("lng: "+GString(lng));
-    }
-
-    if( rc )
-    {
-        if( !dailyCheck ) msg("Sorry, cannot check for new version. Please go to \nwww.leipelt.org");
-        return "";
-    }	
-    seconds = GStuff::getStopwatch();
-    //deb("Error from recRaw: "+GString(rc)+", total waitTime: "+GString(seconds)+" seconds, data: "+data);
-
-    ver = fullVer = getVersionFromHTML(data);
-    ver = ver.removeAll('.');
-
-    deb("Ver: "+ver+", full: "+fullVer);
-    //store lastVer: So we don't nag daily.
-
-    if( ver.asInt() > GString(PMF_VER).asInt())
-    {
-
-        if( !dailyCheck )msg("Update available at <a href='http://leipelt.org/downld.html'>www.leipelt.org</a>");
-        return fullVer;
-    }
-    else
-    {
-        if( !dailyCheck )msg("This version is up to date.\nTo enable or disable automatic check, click\nmenu->Settings ");
+        printf("Pmf::checkForUpdate lng: %i\n", lng);
+        if( lng > 0 )
+        {
+            GString curVer = getVersionFromHTML(data);
+            QSettings pmfVerSettings(_CFG_DIR, "pmf6");
+            pmfVerSettings.setValue("currentRelease", QString((char*) curVer));
+            return curVer;
+        }
     }
     return "";
+}
+
+void Pmf::checkForUpdate()
+{
+
+    QSettings pmfVerSettings(_CFG_DIR, "pmf6");
+    GString currentRelease   = pmfVerSettings.value("currentRelease", "").toString();
+    if( !currentRelease.length() )
+    {
+        currentRelease = getPmfCurrentRelease();
+    }
+    if( !currentRelease.length() )
+    {
+        msg("Sorry, cannot check for new version. Please go to \nwww.leipelt.org");
+        return;
+    }
+    if( currentRelease.asInt() > GString(PMF_VER).asInt())
+    {
+        msg("Update available at <a href='http://leipelt.org/downld.html'>www.leipelt.org</a>");
+    }
+    else msg("This version is up to date.");
 }
 GString Pmf::getVersionFromHTML(GString data)
 {

@@ -51,30 +51,30 @@ void GKeyVal::add(KEY_VAL kv)
 }
 
 KEY_VAL* GKeyVal::operator [] (int idx){
-    if( idx < 1 || idx > _keyValSeq.numberOfElements() ) return NULL;
+    if( idx < 1 || idx > (int)_keyValSeq.numberOfElements() ) return NULL;
     return _keyValSeq.elementAtPosition(idx);
 }
 
 GString GKeyVal::keyAtPos(int idx)
 {
-    if( idx < 1 || idx > _keyValSeq.numberOfElements() ) return "";
+    if( idx < 1 || idx > (int)_keyValSeq.numberOfElements() ) return "";
     return _keyValSeq.elementAtPosition(idx)->key;
 }
 
 GString GKeyVal::valAtPos(int idx)
 {
-    if( idx < 1 || idx > _keyValSeq.numberOfElements() ) return "";
+    if( idx < 1 || idx > (int)_keyValSeq.numberOfElements() ) return "";
     return _keyValSeq.elementAtPosition(idx)->val;
 }
 
 int GKeyVal::count()
 {
-    return _keyValSeq.numberOfElements();
+    return (int)_keyValSeq.numberOfElements();
 }
 
 KEY_VAL *GKeyVal::elementAtPosition(int idx)
 {
-    if( idx < 1 || idx > _keyValSeq.numberOfElements() ) return NULL;
+    if( idx < 1 || idx > (int)_keyValSeq.numberOfElements() ) return NULL;
     return _keyValSeq.elementAtPosition(idx);
 }
 
@@ -85,7 +85,7 @@ void GKeyVal::deb(GString message)
 
 int GKeyVal::hasKey(GString key)
 {
-    for(int i = 1; i <= _keyValSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)_keyValSeq.numberOfElements(); ++i )
     {
         if( _keyValSeq.elementAtPosition(i)->key == key) return 1;
     }
@@ -94,7 +94,7 @@ int GKeyVal::hasKey(GString key)
 
 GString GKeyVal::getValForKey(GString key)
 {
-    for(int i = 1; i <= _keyValSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)_keyValSeq.numberOfElements(); ++i )
     {
         if( _keyValSeq.elementAtPosition(i)->key == key) return _keyValSeq.elementAtPosition(i)->val;
     }
@@ -103,7 +103,7 @@ GString GKeyVal::getValForKey(GString key)
 
 int GKeyVal::replaceValue(GString key, GString value)
 {
-    for(int i = 1; i <= _keyValSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)_keyValSeq.numberOfElements(); ++i )
     {
         if( _keyValSeq.elementAtPosition(i)->key == key)
         {

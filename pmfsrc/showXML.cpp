@@ -31,7 +31,6 @@ ShowXML::ShowXML(GDebug *pGDeb, TabEdit *parent, QTableWidgetItem * pItem, GStri
   :QDialog(parent)
 {
     m_pItem = pItem;
-    m_iItemAddr =(long) m_pItem;
     m_Master = parent;
 	m_strFile = srcFile;
     m_pGDeb = pGDeb;
@@ -555,7 +554,7 @@ void ShowXML::checkSyntaxClicked()
 void ShowXML::reloadClicked()
 {
     if( checkRefresh() ) return;
-    int outSize;
+    long outSize;
     m_Master->writeDataToFile(m_pItem, m_strFile, &outSize);
     m_qstrOrgTxt = "";
 	displayData();

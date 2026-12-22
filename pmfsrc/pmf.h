@@ -71,7 +71,6 @@ public:
     void closePMF();
     void addToHostVarSeq(GSeq <GString> * pSeq);
     QStringList completerStringList();
-    void getNewVersion();
     void setColorScheme(PmfColorScheme scheme, QPalette palette);
     PmfColorScheme getColorScheme();
     void refreshTabOrder();
@@ -110,6 +109,7 @@ private:
     GString saveEncoding();
     GString getEncoding();
     GString getPwdFromCmd(GString cmd, GString *pwd);
+    GString getPmfCurrentRelease();
 	
 	QMenu * m_stylesMenu;
 	QMenu * m_charForBitMenu;
@@ -172,8 +172,7 @@ private:
     int m_iForceClose;
     GSeq <GString> m_hostVarSeq;
     GSeq <GString> m_sqlCmdSeq;
-    MyThread * aThread;
-    QTimer *versionCheckTimer;
+    MyThread * versionCheckThread;
     QTimer *reconnectTimer;
 
     Downloader * m_pDownloader;
@@ -232,11 +231,9 @@ private slots:
     void setRestore();
     void showHelp();
 	void showDebug();
-    GString checkForUpdate(int todayOnly = 0);
-    void versionCheckTimerEvent();
+    void checkForUpdate();
     void reconnectTimerEvent();
     void checkDownloadSize();
-    void handleDownloadResult();
     void downloadCancelled();    
     void addNewTab();       
     void bookmarkMenuClicked();

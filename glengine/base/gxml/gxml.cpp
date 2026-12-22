@@ -4,17 +4,10 @@
 #endif
 
 #include "gstuff.hpp"
-#include "gdebug.hpp"
 #include "gfile.hpp"
-
-
-#include <iostream>
-#include <ctype.h>
-
 #include <gseq.hpp>
 
-#include <iostream>
-#include <fstream>
+
 /**************************************************************************
  *  GXMLNODE *
  *  GXMLNODE *
@@ -35,15 +28,14 @@ GXmlNode::GXmlNode( GXmlNode * parent )
 
 GXmlNode::~GXmlNode()
 {
-        GXML_ATTR* pAttr;
         _attrSeq.deleteAll();
-        for(int i = 1; i <= _attrSeq.numberOfElements(); ++i )
+        for(unsigned long i = 1; i <= _attrSeq.numberOfElements(); ++i )
         {
             //pAttr = _attrSeq.elementAtPosition(i);
             //delete [] pAttr;
         }
         GXmlNode* pNode;
-        for(int i = 1; i <= _childSeq.numberOfElements(); ++i )
+        for(unsigned long i = 1; i <= _childSeq.numberOfElements(); ++i )
         {
             pNode = _childSeq.elementAtPosition(i);
             delete [] pNode;
@@ -78,7 +70,7 @@ void GXmlNode::setNodeValue(GString value)
 
 int GXmlNode::setAttributeValue(GString attr, GString val)
 {
-    for(int i = 1; i <= _attrSeq.numberOfElements(); ++i )
+    for(unsigned long i = 1; i <= _attrSeq.numberOfElements(); ++i )
     {
         if( _attrSeq.elementAtPosition(i)->Name == attr )
         {
@@ -91,7 +83,7 @@ int GXmlNode::setAttributeValue(GString attr, GString val)
 
 void GXmlNode::setAttributeSeq(GSeq<GXML_ATTR> seq)
 {
-    for(int i = 1; i <= seq.numberOfElements(); ++i )
+    for(unsigned long i = 1; i <= seq.numberOfElements(); ++i )
     {
         GXML_ATTR* pAttr = new GXML_ATTR;
         pAttr->Name = seq.elementAtPosition(i).Name;
@@ -116,7 +108,7 @@ void GXmlNode::addAttribute(GString key, GString value)
 
 int GXmlNode::attributeCount()
 {
-    return _attrSeq.numberOfElements();
+    return (int)_attrSeq.numberOfElements();
 }
 GXML_ATTR * GXmlNode::attributeAtPostion(int i)
 {
@@ -125,7 +117,7 @@ GXML_ATTR * GXmlNode::attributeAtPostion(int i)
 
 GString GXmlNode::getAttributeValue(GString name)
 {
-    for( int i = 1; i <= _attrSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)_attrSeq.numberOfElements(); ++i )
     {
         if( _attrSeq.elementAtPosition(i)->Name == name )
         {
@@ -158,12 +150,12 @@ GString GXmlNode::fullPath()
 
 int GXmlNode::childCount()
 {
-    return _childSeq.numberOfElements();
+    return (int)_childSeq.numberOfElements();
 }
 
 GXmlNode * GXmlNode::child(GString tagName)
 {
-    for( int i=1; i <= _childSeq.numberOfElements(); ++i )
+    for( unsigned long i=1; i <= _childSeq.numberOfElements(); ++i )
     {
         if( _childSeq.elementAtPosition(i)->tagName() == tagName ) return _childSeq.elementAtPosition(i);
     }
@@ -172,7 +164,7 @@ GXmlNode * GXmlNode::child(GString tagName)
 
 GXmlNode * GXmlNode::childAtPosition(int i)
 {
-    if( i > _childSeq.numberOfElements() ) return NULL;
+    if( i > (int)_childSeq.numberOfElements() ) return NULL;
     return _childSeq.elementAtPosition(i);
 }
 
@@ -205,7 +197,7 @@ GString GXmlNode::internal_toString(int indentCount)
     {
         for(int i = 0; i < indentCount; ++i ) indent += "   ";
         out += indent+"<"+_tagName;
-        for(int i = 1; i <= _attrSeq.numberOfElements(); ++i )
+        for(int i = 1; i <= (int)_attrSeq.numberOfElements(); ++i )
         {
             GXML_ATTR *pAttr = _attrSeq.elementAtPosition(i);
             attrString += " "+ pAttr->Name+"=\""+pAttr->Value+"\"";
@@ -213,7 +205,7 @@ GString GXmlNode::internal_toString(int indentCount)
         if( _nodeValue.length() ||_childSeq.numberOfElements() > 0 ) out += attrString+">"+_nodeValue;
         else out += attrString; //Closing '/>' will be done below
     }
-    for( int i = 1; i <= _childSeq.numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= _childSeq.numberOfElements(); ++i )
     {
         out += "\n"+_childSeq.elementAtPosition(i)->internal_toString(indentCount+1);
         //printf("internal_toString, out(1): child: %i, %s\n", i, (char*) out);
@@ -231,6 +223,7 @@ GString GXmlNode::internal_toString(int indentCount)
 
 void GXmlNode::deb(GString msg)
 {
+    (void) msg;
     //printf("GXmlNode> %s<-\n", (char*) msg);
 #ifdef MAKE_VC
     _flushall();
@@ -266,6 +259,12 @@ GXml::GXml( const GXml &x )
     pRootNode->setTagName(x.pRootNode->_tagName);
     pRootNode->setFullPath(x.pRootNode->_fullPath);
 }
+
+GXml &GXml::operator = (const GXml)
+{
+       return *this;
+}
+
 
 GXml::GXml(GString xmlAsString)
 {
@@ -304,7 +303,7 @@ int GXml::readFromFile(GString fileName)
     _lastErrCode = 0;
 
     FILE *fp;
-    fp = fopen(fileName, "r");
+    fp = GFile::gFopen(fileName, "r");
     if( !fp )
     {
         _lastErrCode = 1001;
@@ -314,7 +313,7 @@ int GXml::readFromFile(GString fileName)
 	int sz = ftell(fp);	
 	rewind(fp);
 	
-    char ch, nextCh;
+    char ch;
     char cr = 10;
     char lf = 13;
     int inComment = 0;
@@ -404,7 +403,7 @@ int GXml::readFromFile(GString fileName)
 int GXml::isValid(GString fileName)
 {
     FILE *fp;
-    fp = fopen(fileName, "r");
+    fp = GFile::gFopen(fileName, "r");
     if( !fp )
     {
         _lastErrCode = 1001;
@@ -457,7 +456,6 @@ GString GXml::formatXmlString(GString data)
             data += (char) *fp++;
             if( data == "-->")
             {
-                data = data;
                 inComment = 0;
                 lastCh = '>';
             }
@@ -556,7 +554,7 @@ GString GXml::formatXmlFromFile(GString fileName)
     _blockSeq.removeAll();
     _lastErrCode = 0;
     FILE *fp;
-    fp = fopen(fileName, "r");
+    fp = GFile::gFopen(fileName, "r");
     if( !fp )
     {
         _lastErrCode = 1013;
@@ -589,7 +587,6 @@ GString GXml::formatXmlFromFile(GString fileName)
             data += (char)fgetc(fp);
             if( data == "-->")
             {
-                data = data;
                 inComment = 0;
                 lastCh = '>';
             }
@@ -700,7 +697,7 @@ char* GXml::addGString(char* buf, int *pos, GString in, long *size)
 {
     *size += in.length();
     buf = (char*) realloc(buf, *size);
-    for(int i =1; i <= in.length();++i)
+    for(signed long i = 1; i <= in.length();++i)
     {
         buf[*pos] = in[i];
         (*pos)++;
@@ -748,9 +745,8 @@ int GXml::fillCommentSeq()
     <!-- <tag/> -->
     */
     int startPos = 1;
-    int cmtBlockCount = 0;
     COMMENT * pCmt;
-    for(int i = 1; i <= _commentSeq.numberOfElements(); ++i )
+    for(unsigned long i = 1; i <= _commentSeq.numberOfElements(); ++i )
     {
         pCmt = _commentSeq.elementAtPosition(i);
         delete[] pCmt;
@@ -795,12 +791,6 @@ int GXml::fillCommentSeq()
 
     //printf("XML:\n%s\n", (char*)_xmlAsString);
 
-    for(int i = 1; i <= _commentSeq.numberOfElements(); ++i )
-    {
-        //printf("Start: %i, Stop: %i\n", _commentSeq.elementAtPosition(i)->Begin, _commentSeq.elementAtPosition(i)->End);
-    }
-
-
     return 0;
 }
 
@@ -832,7 +822,7 @@ GXml GXml::getBlocksFromXPath(GString tag)
     GString data = _xmlAsString;
     xPathElmtSeq = tag.stripLeading('/').split('/');
     GXml tempXml(data);
-    for( int i = 1; i <= xPathElmtSeq.numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= xPathElmtSeq.numberOfElements(); ++i )
     {
 //        printf("--------\n");
 //        printf("tag: %s\n", (char*) xPathElmtSeq.elementAtPosition(i));
@@ -849,14 +839,14 @@ int GXml::attributeCount()
 {
     GString data = _xmlAsString;
     GSeq <GString> attrSeq = data.split(' ');
-    return attrSeq.numberOfElements()-1;
+    return (int)attrSeq.numberOfElements()-1;
 }
 
 GString GXml::getAttribute(GString name)
 {
     deb("getAttribute start");
     if( _attrSeq.numberOfElements() == 0 ) _attrSeq = fillAttributeSeq();
-    for( int i = 1; i <= _attrSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)_attrSeq.numberOfElements(); ++i )
     {
         if( _attrSeq.elementAtPosition(i).Name == name )
         {
@@ -960,7 +950,7 @@ GXmlNode * GXml::nodeFromXPath(GString xpath)
     xpath = xpath.stripTrailing('/').stripLeading('/');
     if( pNode == NULL ) return NULL;
     GSeq<GString> elmtSeq= xpath.split("/");
-    for( int i = 1; i <= elmtSeq.numberOfElements(); ++i )
+    for( unsigned long i = 1; i <= elmtSeq.numberOfElements(); ++i )
     {
         deb("XPathElmt "+GString(i)+": "+elmtSeq.elementAtPosition(i));
         pNode = pNode->child(elmtSeq.elementAtPosition(i));
@@ -1182,7 +1172,7 @@ void GXml::readAllWords()
 {
     GString word;
     int inWord = 0;
-    for(int i = 1; i <= _xmlAsString.length(); ++i)
+    for(signed long i = 1; i <= _xmlAsString.length(); ++i)
     {
         if(_xmlAsString[i] == '<')
         {
@@ -1200,7 +1190,7 @@ void GXml::readAllWords()
             word = "";
         }
     }
-    for(int i = 1; i <= allWords.numberOfElements(); ++i )deb("Word "+GString(i)+": "+word);
+    for(int i = 1; i <= (int)allWords.numberOfElements(); ++i )deb("Word "+GString(i)+": "+word);
 }
 /*
 int GXml::getTagStart(GString tag, int startFrom)
@@ -1345,7 +1335,7 @@ GString GXml::getBlock(GString &data, GString tag)
 void GXml::setIsInComment(int start, int end)
 {
     COMMENT * pCmt;
-    for(int i = 1; i <= _commentSeq.numberOfElements(); ++i )
+    for(unsigned long i = 1; i <= _commentSeq.numberOfElements(); ++i )
     {
         pCmt = _commentSeq.elementAtPosition(i);
         if( pCmt->Begin > start && pCmt->End < end )

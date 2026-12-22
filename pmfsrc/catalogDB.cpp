@@ -290,7 +290,7 @@ GSeq<NODE_INFO*>  CatalogDB::fillNodesCB(DBAPIPlugin *pApi)
     nodeSeq = pApi->getNodeInfo();
     NODE_INFO* pInfo;
     GString data;
-    for( int i = 1; i <= nodeSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)nodeSeq.numberOfElements(); ++i )
     {
         pInfo = nodeSeq.elementAtPosition(i);
         data = pInfo->NodeName+" ("+pInfo->HostName+"@"+pInfo->ServiceName+")";
@@ -347,7 +347,7 @@ void CatalogDB::OKClicked()
     }
 
 
-    erc = pApi->catalogDatabase(database, alias, '1', nodeName, NULL, comment, 0 );
+    erc = pApi->catalogDatabase(database, alias, '1', nodeName, "", comment, 0 );
     if( erc )
     {
         msg("CATALOG DATABASE failed: "+GString(erc)+", "+pApi->SQLError());
@@ -425,7 +425,7 @@ int CatalogDB::catalogDbAndNode(CATALOG_DB * pCatalogDb)
         if( erc ) return erc;
     }
     //Catalog DB
-    erc = pApi->catalogDatabase(pCatalogDb->Database, pCatalogDb->Alias, '1', pCatalogDb->NodeName, NULL, "PMF: AutoCreate", 0 );
+    erc = pApi->catalogDatabase(pCatalogDb->Database, pCatalogDb->Alias, '1', pCatalogDb->NodeName, "", "PMF: AutoCreate", 0 );
     delete pApi;
     return erc;
 }
@@ -433,7 +433,7 @@ int CatalogDB::catalogDbAndNode(CATALOG_DB * pCatalogDb)
 int CatalogDB::nodeExists(CATALOG_DB * pCatalogDb, GSeq<NODE_INFO*>* nodeSeq)
 {
     NODE_INFO* nodeInfo;
-    for( int i = 1; i <= nodeSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)nodeSeq->numberOfElements(); ++i )
     {
         nodeInfo = nodeSeq->elementAtPosition(i);
         if( pCatalogDb->NodeName == nodeInfo->NodeName )
@@ -444,10 +444,10 @@ int CatalogDB::nodeExists(CATALOG_DB * pCatalogDb, GSeq<NODE_INFO*>* nodeSeq)
     return 0;
 }
 
-int CatalogDB::dbAliasExistsOnNode(CATALOG_DB * pCatalogDb, GSeq <DB_INFO*> *dbSeq, GSeq<NODE_INFO*> *nodeSeq )
+int CatalogDB::dbAliasExistsOnNode(CATALOG_DB * pCatalogDb, GSeq <DB_INFO*> *dbSeq, GSeq<NODE_INFO*> * )
 {
     DB_INFO* dbInfo;
-    for( int i = 1; i <= dbSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)dbSeq->numberOfElements(); ++i )
     {
         dbInfo = dbSeq->elementAtPosition(i);
         if( dbInfo->Alias == pCatalogDb->Alias && dbInfo->NodeName == pCatalogDb->NodeName )
@@ -455,7 +455,7 @@ int CatalogDB::dbAliasExistsOnNode(CATALOG_DB * pCatalogDb, GSeq <DB_INFO*> *dbS
             return CATDB_DB_AND_NODE_EXIST;
         }
     }
-    for( int i = 1; i <= dbSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)dbSeq->numberOfElements(); ++i )
     {
         dbInfo = dbSeq->elementAtPosition(i);
         if( dbInfo->Alias == pCatalogDb->Alias )

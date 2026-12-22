@@ -64,6 +64,8 @@ public:
     static GString getCurrentEncoding(DSQLPlugin *pDSQL, GString cmd);
     static GString getCurrentClientEncoding(DSQLPlugin *pDSQL);
     static GString getCurrentServerEncoding(DSQLPlugin *pDSQL);
+    static bool decompressMultipleFiles(const QString &archivePath, const QString &outputDir);
+    static void compressMultipleFiles(const QStringList &filePaths, const QString &outputPath);
     //static int convertFileToCodePage(GString inFile, GString outFile, GString codec);
 
 };

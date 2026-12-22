@@ -79,12 +79,12 @@ enum PmfColorScheme{
     NewDark
 };
 
-static GString newVersionFileLocation()
+static inline GString newVersionFileLocation()
 {
     return QDir::homePath()+"//pmf6setup.exe";
 }
 
-static GString basePath(GString subDir = "", int useLocalCfg = 0)
+static inline GString basePath(GString subDir = "", int useLocalCfg = 0)
 {
     GString pathSep;
 #ifdef MAKE_VC
@@ -109,15 +109,15 @@ static GString basePath(GString subDir = "", int useLocalCfg = 0)
     return path;
 }
 
-static GString extSqlSaveDir(){
+static inline GString extSqlSaveDir(){
     return basePath(_EXTSQL_DIR);
 }
 
-static GString userActionsDir(){
+static inline GString userActionsDir(){
     return basePath((_USERACT_DIR));
 }
 
-static GString expImpSettingsDir(){
+static inline GString expImpSettingsDir(){
     return basePath(_EXPIMPSET_DIR, 1);
 }
 
@@ -126,15 +126,15 @@ static GString expImpSettingsDir(){
 //}
 
 
-static GString optionsTabSettingsDir(){
+static inline GString optionsTabSettingsDir(){
     return basePath(_OPTIONSTABSET_DIR);
 }
 
-static GString autoCatalogFilePath(){
+static inline GString autoCatalogFilePath(){
     return basePath("", 1);
 }
 
-static GString lastConnDataSettings(){
+static inline GString lastConnDataSettings(){
     return basePath()+_LASTCONNDATA;
 }
 

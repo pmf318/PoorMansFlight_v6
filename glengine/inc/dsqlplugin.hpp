@@ -186,7 +186,7 @@ public:
 
    VCExport int simpleColType(int i);
    VCExport void setCharForBit(int val);
-   VCExport GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
+   VCExport GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
    VCExport void setReadUncommitted(short readUncommitted = 1);
    VCExport short bindIt(GString bndFile, GString database, GString user, GString pwd, GString msgFile);
 
@@ -247,7 +247,7 @@ public:
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal);
+    VCExport GString allPurposeFunction(GKeyVal * pKeyVal, GKeyVal * retKeyVal = NULL);
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

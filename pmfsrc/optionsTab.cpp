@@ -71,7 +71,7 @@ OptionsTab::~OptionsTab()
 void OptionsTab::clearRows(GString groupName)
 {
     OPTIONS_TAB_ROW *pRow;
-    for( int i = 1; i <= m_rowsSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)m_rowsSeq.numberOfElements(); ++i )
     {
         pRow = m_rowsSeq.elementAtPosition(i);
         if( groupName.length() && groupName != pRow->GroupName ) continue;
@@ -195,7 +195,7 @@ void OptionsTab::addRow(GString groupName,  GString title, int type, GString val
 int OptionsTab::isInSeq(GString groupName, GString title)
 {
     OPTIONS_TAB_ROW * pRow = new OPTIONS_TAB_ROW;
-    for( int i = 1; i <= m_rowsSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)m_rowsSeq.numberOfElements(); ++i )
     {
         pRow = m_rowsSeq.elementAtPosition(i);
         if( pRow->GroupName == groupName && pRow->Title == title ) return 1;
@@ -233,7 +233,6 @@ void OptionsTab::displayRow(OPTIONS_TAB_ROW * pRow, QGridLayout *pGrid, int row 
 void OptionsTab::saveSettingsForAllRows()
 {
     GString data;
-    int checked;
     GSeq <GString> seqAll;
     OPTIONS_TAB_ROW * pRow;
 
@@ -241,9 +240,11 @@ void OptionsTab::saveSettingsForAllRows()
     for(int i = 1; i <= (int)m_rowsSeq.numberOfElements(); ++i )
     {
         pRow = m_rowsSeq.elementAtPosition(i);
+        /*
         if( pRow->WdgType == ROW_LINEEDIT ) data = getFieldValue(pRow->GroupName, pRow->Title);
         else if( pRow->WdgType == ROW_TEXTBOX ) data = getTextBoxValue(pRow->GroupName, pRow->Title);
         else if( pRow->WdgType == ROW_CHECKBOX ) checked = getCheckBoxValue(pRow->GroupName, pRow->Title);
+        */
         seqAll.add(optionsrowToString(pRow));
     }
     GFile settingsFile( optionsTabSettingsDir()+m_strSettingsFileName, GF_OVERWRITE );
@@ -301,11 +302,11 @@ void OptionsTab::loadPreviousSettings()
 {
     GFile settingsFile( optionsTabSettingsDir()+m_strSettingsFileName);
     GString input;
-    OPTIONS_TAB_ROW * pRow;
+    //OPTIONS_TAB_ROW * pRow;
     m_iCfgFileVer = 0;
     for(int i = 1; i <= settingsFile.lines(); ++i )
     {
-        pRow = new OPTIONS_TAB_ROW;
+        //pRow = new OPTIONS_TAB_ROW;
         input = settingsFile.getLine(i);
         if( input.occurrencesOf(OPTTAB_CFG_VER_NAME) )
         {
@@ -362,7 +363,7 @@ void OptionsTab::mb(GString msg)
 OPTIONS_TAB_ROW* OptionsTab::getOptionsRow(GString groupName, GString fieldName)
 {
     OPTIONS_TAB_ROW * pRow;
-    for( int i = 1; i <= m_rowsSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)m_rowsSeq.numberOfElements(); ++i )
     {
         pRow = m_rowsSeq.elementAtPosition(i);
         if( pRow->GroupName != groupName ) continue;

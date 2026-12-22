@@ -56,14 +56,17 @@ ExpImpOptions::ExpImpOptions(QWidget *parent, Mode mode, CON_SET *pCS, DSQLPlugi
     mainGrid->addWidget(clearSettings, 2, 3);
 
     this->createEntries(mode);
-    if( pCS->Type != _POSTGRES) mainGrid->addWidget(new QLabel("Note that some options are mutually exclusive and may not work on all versions."),1, 0, 1, 4    );
+    if( pCS->Type == _DB2 ) mainGrid->addWidget(new QLabel("Note that some options are mutually exclusive and may not work on all versions."),1, 0, 1, 4    );
     if( mode == MODE_LOAD || mode == MODE_LOAD_HADR )
     {
         createTab( "Load options", TYP_LOAD);
     }
     else
     {        
-        if( pCS->Type == _POSTGRES) createTab( "CSV options", TYP_CSV);
+        if( pCS->Type == _POSTGRES)
+        {
+            createTab( "CSV options", TYP_CSV);
+        }
         else if( pCS->Type == _MARIADB) createTab( "Options", TYP_MARIA);
         else createTab( "All files", TYP_ALL);
         if( pCS->Type == _DB2 || pCS->Type == _DB2ODBC )
@@ -178,7 +181,6 @@ void ExpImpOptions::createEntries(Mode mode)
 #endif
         createRow( TYP_CSV, "Linebreak", ROW_CHECKBOX, "1", "OS-specific CR/LF or LF. Default: Yes");
         createRow( TYP_CSV, "");
-
 
         createRow( TYP_MARIA, "");
         createRow( TYP_MARIA, "Delimiter", ROW_LINEEDIT, "", "default: '@PMF_SEP@'", 0);
@@ -368,7 +370,7 @@ void ExpImpOptions::createRow(int mode, GString title, int type, GString default
     {
         QComboBox * qCB = new QComboBox();
         pRow->TheWdgt = qCB;
-        for(int i = 1; i <= pSeq->numberOfElements(); ++i )qCB->addItem(pSeq->elementAtPosition(i));
+        for(int i = 1; i <= (int)pSeq->numberOfElements(); ++i )qCB->addItem(pSeq->elementAtPosition(i));
         int idx = qCB->findText(defaultValue);
         if( idx >= 0 ) qCB->setCurrentIndex(idx);
     }
@@ -500,9 +502,9 @@ void ExpImpOptions::setHadrPath(int overwrite)
     OPTIONSROW* pRow;
     pRow = getOptionsRow(TYP_LOAD, "to ");
     if( !overwrite && ((QLineEdit*) pRow->TheWdgt)->text().length() > 0 ) return;
-    if( GString(getenv("global_db2_hadr_path")).strip().length() > 0 )
+    if( GStuff::GetEnv("global_db2_hadr_path").strip().length() > 0 )
     {
-        ((QLineEdit*) pRow->TheWdgt)->setText(getenv("global_db2_hadr_path"));
+        ((QLineEdit*) pRow->TheWdgt)->setText(GStuff::GetEnv("global_db2_hadr_path"));
         //pRow->OldValue = getenv("global_db2_hadr_path");
         pRow = getOptionsRow(TYP_LOAD, "copy yes");
         //pRow->OldValue = "1";
@@ -561,7 +563,7 @@ void ExpImpOptions::mb(GString msg)
 OPTIONSROW* ExpImpOptions::getOptionsRow(FileType type, GString fieldName)
 {
     OPTIONSROW * pRow;
-    for( int i = 1; i <= m_rowsSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)m_rowsSeq.numberOfElements(); ++i )
     {
         pRow = m_rowsSeq.elementAtPosition(i);
         if( pRow->FileType != type ) continue;

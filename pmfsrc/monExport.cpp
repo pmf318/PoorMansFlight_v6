@@ -226,22 +226,6 @@ void MonExport::writeToUtf8File(QFile* fileOut, QString txt, int setBOM)
     streamFileOut.flush();
 }
 
-void MonExport::exportAsDel(GString fileName)
-{
-    GFile gf(fileName, 2);
-    GString data, out;
-    for ( int i = 0; i < m_pTabWdgt->rowCount(); ++i)
-    {
-        out = "";
-        for ( int j = 0; j < m_pTabWdgt->columnCount(); ++j)
-        {
-            data = m_pTabWdgt->item(i, j)->text();
-            out += "\""+data.removeAll('\"')+"\",";
-        }
-        gf.writeLine(out.stripTrailing(",")+"\n") ;
-    }
-}
-
 GString MonExport::createStmt(int asDddl)
 {
     GString comment;

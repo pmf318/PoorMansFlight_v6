@@ -62,7 +62,7 @@ void Deltab::OKClicked()
 		QMessageBox::information(this, "PMF", "Select tables(s) to drop");
 		return;
 	}
-	if( QMessageBox::information(this, "PMF", "Dropping "+GString(count)+" table(s), continue?", "Yes", "No", 0, 0, 1) ) return;
+	if( QMessageBox::information(this, "PMF", "Dropping "+GString(count)+" table(s), continue?", QMessageBox::Yes, QMessageBox::No) != QMessageBox::Yes )  return;
 	
     GString tabName;
     for( i=0; i < pLB->count(); ++i)

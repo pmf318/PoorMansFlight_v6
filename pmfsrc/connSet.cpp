@@ -779,7 +779,7 @@ void ConnSet::delEntry()
 		return;
     }
     int count = selected.count();
-    if( QMessageBox::question(this, "PMF", "Removing "+GString(count)+" entries, continue?", "Yes", "No", 0, 1) == 1 ) return;
+    if( QMessageBox::question(this, "PMF", "Removing "+GString(count)+" entries, continue?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return;
 
 	for(int i = count-1; i >= 0; i--)
 	{
@@ -840,7 +840,7 @@ GSeq <CON_SET*> ConnSet::filteredSet(GString type, GString db, GString host, GSt
     GSeq <CON_SET*> aSeq;
     CON_SET * pCS;
 
-    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    for(int i = 1; i<= (int)m_seqFileCons.numberOfElements(); ++i )
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( type != pCS->Type) continue;
@@ -856,22 +856,22 @@ GSeq <CON_SET*> ConnSet::filteredSet(GString type, GString db, GString host, GSt
 CON_SET* ConnSet::findConnSet(GString type, GString db, GString host, GString port, GString uid)
 {
     CON_SET * pCS;
-    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    for(int i = 1; i<= (int)m_seqFileCons.numberOfElements(); ++i )
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( pCS->Type == type && pCS->DB == db && pCS->Host == host && pCS->Port == port && pCS->UID == uid ) return pCS;
     }
-    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    for(int i = 1; i<= (int)m_seqFileCons.numberOfElements(); ++i )
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( pCS->Type == type && pCS->DB == db && pCS->Host == host && pCS->UID == uid ) return pCS;
     }
-    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    for(int i = 1; i<= (int)m_seqFileCons.numberOfElements(); ++i )
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( pCS->Type == type && pCS->DB == db && pCS->UID == uid ) return pCS;
     }
-    for(int i = 1; i<= m_seqFileCons.numberOfElements(); ++i )
+    for(int i = 1; i<= (int)m_seqFileCons.numberOfElements(); ++i )
     {
         pCS = m_seqFileCons.elementAtPosition(i);
         if( pCS->Type == type && pCS->DB == db  ) return pCS;
@@ -1418,7 +1418,7 @@ void ConnSet::getAllDatabases(int pos)
     //Neat: Multiple ComboBoxes can signal this slot. QObject::sender()
     //will give us the sender. Heed the warnings, though.
     //In this case we're fine.
-    QComboBox *pCB = (QComboBox*)QObject::sender();
+    //QComboBox *pCB = (QComboBox*)QObject::sender();
 }
 
 void ConnSet::moveToXmlFormat()

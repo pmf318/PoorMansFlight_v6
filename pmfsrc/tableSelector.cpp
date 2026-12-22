@@ -17,6 +17,7 @@
 
 TableSelector::TableSelector(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, int hideSysTabs, int hideListBox )
 {
+    m_pParent = parent;
     m_pDSQL = pDSQL;
     iHideSysTabs = hideSysTabs;
     strCurrentSchema = currentSchema;

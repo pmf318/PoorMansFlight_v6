@@ -51,8 +51,6 @@
 #include "gstring.hpp"
 
 
-static unsigned long _ulGStringListInstanceCount = 0;
-static int _iGStringListDebug = 0;
 
 
 // ******************************* CLASS **************************** //

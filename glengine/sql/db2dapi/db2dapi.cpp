@@ -129,7 +129,7 @@ int db2dapi::getSnapshotData(int type)
 
     pSqlMA->obj_num = obj_num;
     pSqlMA->obj_var[0].obj_type = snType;
-    strncpy((char *)pSqlMA->obj_var[0].object, (char*)m_gstrDbName.strip(), SQLM_OBJECT_SZ);
+    GString::GStrncpy((char *)pSqlMA->obj_var[0].object, (char*)m_gstrDbName.strip(), SQLM_OBJECT_SZ);
 
 
     /* Possible values for type:
@@ -174,7 +174,7 @@ int db2dapi::getDynSQLSnapshotData()
 
     pSqlMA->obj_num = obj_num;
     pSqlMA->obj_var[0].obj_type = SQLMA_DYNAMIC_SQL;
-    strncpy((char *)pSqlMA->obj_var[0].object, (char*)m_gstrDbName.strip(), SQLM_OBJECT_SZ);
+    GString::GStrncpy((char *)pSqlMA->obj_var[0].object, (char*)m_gstrDbName.strip(), SQLM_OBJECT_SZ);
 
     return initSnapshot(pSqlMA, snType);
 }
@@ -194,7 +194,7 @@ int db2dapi::initSnapshot(struct sqlma *pSqlMA, int type)
 	printf("::initSnap, node: %s\n", (char*)m_gstrNodeName); 
     if( !nodeName.length() || nodeName == _HOST_DEFAULT )
     {
-        nodeName = getenv("DB2INSTANCE");
+        nodeName = GStuff::GetEnv("DB2INSTANCE");
         if( !nodeName.length() )  nodeName = "DB2"; //We're guessing here...
     }
 	printf("::initSnap, node2: %s\n", (char*)m_gstrNodeName); 
@@ -357,7 +357,7 @@ int db2dapi::initMonitor(GString database, GString node, GString user, GString p
 	printf("::initMon, node2: %s\n", (char*) m_gstrNodeName);
     if( !m_gstrNodeName.length() || m_gstrNodeName == _HOST_DEFAULT )
     {
-        m_gstrNodeName = getenv("DB2INSTANCE");
+        m_gstrNodeName = GStuff::GetEnv("DB2INSTANCE");
         if( !m_gstrNodeName.length() )  m_gstrNodeName = "DB2"; //We're guessing here...
     }
 	printf("::initMon, node3: %s\n", (char*) m_gstrNodeName);
@@ -446,14 +446,14 @@ int db2dapi::startMonitor()
     switchesData.iReturnData = 0;
     db2MonitorSwitches(db2Version970, &switchesData, &sqlca);
     switchesData.poBuffer = NULL;
-
+    /*
     switchesList[SQLM_UOW_SW].output_state;
     switchesList[SQLM_STATEMENT_SW].output_state;
     switchesList[SQLM_TABLE_SW].output_state;
     switchesList[SQLM_BUFFER_POOL_SW].output_state;
     switchesList[SQLM_LOCK_SW].output_state;
     switchesList[SQLM_SORT_SW].output_state;
-
+    */
 
     if (sqlca.sqlcode < 0L)
     {
@@ -722,7 +722,7 @@ GString db2dapi::getData(sqlm_header_info * pHeader, char* pData)
     if (pHeader->type == SQLM_TYPE_U32BIT)
     {
         unsigned int i = *(unsigned int*)pData;
-        sprintf(buff,"%d",i);
+        GString::GSprintf(buff,"%d",i);
         return GString(i);
         //printf("%d  (0x%x)\n",i,i);
     }
@@ -1575,14 +1575,14 @@ int db2dapi::importTable(GString dataFile, GSeq<GString> *pathSeq, GString forma
     impInput.commitcnt = 1000;
 
     columnStringPointer = (struct sqlchar *)malloc(strlen(statement)+sizeof (struct sqlchar));
-    columnStringPointer->length = strlen(statement);
-    strncpy (columnStringPointer->data, statement, strlen(statement));
+    columnStringPointer->length = (short)strlen(statement);
+    GString::GStrncpy (columnStringPointer->data, statement, strlen(statement));
     columnData.dcolmeth = 'D';
     tm("allocating lobFileStruct...");
 
     fileTypeMod = (struct sqlchar *)malloc(modifierString.length() + sizeof (short) + 1);
     fileTypeMod->length = modifierString.length();
-    strncpy (fileTypeMod->data, modifierString, fileTypeMod->length);
+    GString::GStrncpy (fileTypeMod->data, modifierString, fileTypeMod->length);
 
     tm("Modifier: "+modifierString);
 
@@ -1619,7 +1619,7 @@ int db2dapi::importTable(GString dataFile, GSeq<GString> *pathSeq, GString forma
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
 
     ///remove((char*) msgFile); //delete old msgFile
@@ -1664,7 +1664,7 @@ int db2dapi::importTableNew(GString dataFile, GSeq<GString> *pathSeq, GString fo
     pXmlFileList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pXmlFileList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pXmlFileList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pXmlFileList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
 
     tm("LobPaths...");
@@ -1674,14 +1674,14 @@ int db2dapi::importTableNew(GString dataFile, GSeq<GString> *pathSeq, GString fo
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
     dataDescriptor.dcolmeth = 'D';
 
     tm("ActionString...");
     pActionString = (struct sqlchar *)malloc(statement.length()+sizeof (short)+1);
     pActionString->length = statement.length();
-    strncpy (pActionString->data, statement, statement.length());
+    GString::GStrncpy (pActionString->data, statement, statement.length());
     pActionString->data[statement.length()] = 0;
     tm("ActionString: "+GString(pActionString->data));
 
@@ -1689,7 +1689,7 @@ int db2dapi::importTableNew(GString dataFile, GSeq<GString> *pathSeq, GString fo
     modifierString = modifierString.strip();
     pFileTypeMod = (struct sqlchar *)malloc(modifierString.length() + sizeof (short) + 1);
     pFileTypeMod->length = modifierString.length();
-    strcpy (pFileTypeMod->data, modifierString);
+    GString::GStrcpy (pFileTypeMod->data, modifierString);
     pFileTypeMod->data[modifierString.length()] = 0;
     tm("FileTypeMod: "+GString(pFileTypeMod->data)+", length: "+GString(pFileTypeMod->length));
 
@@ -1893,7 +1893,7 @@ int db2dapi::exportTable(GString dataFile, GString format, GString statement, GS
 
     fileTypeMod = (struct sqlchar *)malloc(modified.length() + sizeof (struct sqlchar));
     fileTypeMod->length = modified.length();
-    strncpy (fileTypeMod->data, modified, fileTypeMod->length);
+    GString::GStrncpy (fileTypeMod->data, modified, fileTypeMod->length);
 
     /* need to preset the size of structure field and counts */
     outputInfo.sizeOfStruct = SQLUEXPT_OUT_SIZE;
@@ -1903,8 +1903,8 @@ int db2dapi::exportTable(GString dataFile, GString format, GString statement, GS
 
     columnData.dcolmeth = 'D';
 
-    columnStringPointer->length = strlen(statement);
-    strncpy (columnStringPointer->data, statement, strlen(statement));
+    columnStringPointer->length = (short)strlen(statement);
+    GString::GStrncpy (columnStringPointer->data, statement, strlen(statement));
 
     remove((char*) msgFile); //delete old msgFile
     sqluexpr (dataFile, NULL, NULL, &columnData, columnStringPointer,
@@ -1959,7 +1959,7 @@ int db2dapi::exportTable(GString format, GString statement,
     fileTypeMod = (struct sqlchar *)malloc(modified.length() + sizeof (struct sqlchar));
     fileTypeMod->length = modified.length();
 	tm("fileTypeMod.len: "+GString(modified.length())+" + "+GString(sizeof (struct sqlchar))  );
-    strncpy (fileTypeMod->data, modified, fileTypeMod->length);
+    GString::GStrncpy (fileTypeMod->data, modified, fileTypeMod->length);
 	fileTypeMod->data[fileTypeMod->length] = 0;
 
     tm("Allocating paths...");
@@ -1970,7 +1970,7 @@ int db2dapi::exportTable(GString format, GString statement,
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
         printf("Path %i: %s\n", i, pLobPathList->target.media[i-1].media_entry);
     }
     /*
@@ -1997,11 +1997,11 @@ int db2dapi::exportTable(GString format, GString statement,
     {
         fName = dataFile+GString(k);
 		tm("Adding to list: "+fName);
-        strcpy (pLobFileList->target.location[k].location_entry, fName );
+        GString::GStrcpy (pLobFileList->target.location[k].location_entry, fName );
     }
     tm("Preparing stmt...");
-    columnStringPointer->length = strlen(statement);
-    strncpy (columnStringPointer->data, statement, strlen(statement));
+    columnStringPointer->length = (short)strlen(statement);
+    GString::GStrncpy (columnStringPointer->data, statement, strlen(statement));
     //remove((char*) msgFile); //delete old MsgFile
 
     tm("Calling API, p1: "+pathSeq->elementAtPosition(1)+dataFile+", fileTypeMod: "+GString((char*)fileTypeMod->data));
@@ -2058,8 +2058,8 @@ int db2dapi::exportTableNew(GString format, GString statement,
     dataDescriptor.dcolmeth = SQL_METH_D;
     pAction = (struct sqllob *)malloc(sizeof(sqluint32) + statement.length() + 1);
     pAction->length = statement.length();
-    strncpy(pAction->data, (char*)statement, statement.length());
-    strncpy(msgFileName, (char*) msgFile, msgFile.length());
+    GString::GStrncpy(pAction->data, (char*)statement, statement.length());
+    GString::GStrncpy(msgFileName, (char*) msgFile, msgFile.length());
     msgFileName[msgFile.length()] = 0;
 	
 	tm("pAction->data: "+GString((char*) pAction->data)+" <-");
@@ -2078,7 +2078,7 @@ int db2dapi::exportTableNew(GString format, GString statement,
 
     /* XMLFILE base name specification */
     psLocationEntry=(struct sqlu_location_entry *)malloc(sizeof(struct sqlu_location_entry));
-    strcpy(psLocationEntry->location_entry,"expxmlfile");
+    GString::GStrcpy(psLocationEntry->location_entry,"expxmlfile");
 	tm("psLocationEntry->location_entry: "+GString((char*) psLocationEntry->location_entry)+" <-");
     listTargetsXmlFile.location = psLocationEntry;
     mediaListXmlFile.media_type = 'C';
@@ -2093,10 +2093,10 @@ int db2dapi::exportTableNew(GString format, GString statement,
     }
     tm("exportTableNew, modifier: "+modified);
 
-    strcpy(temp,modified);
+    GString::GStrcpy(temp,modified);
     fileTypeMod = (struct sqlchar *) malloc(sizeof(short) + sizeof (temp) + 1);
-    fileTypeMod->length = strlen(temp);
-    strcpy(fileTypeMod->data,temp);
+    fileTypeMod->length = (short)strlen(temp);
+    GString::GStrcpy(fileTypeMod->data,temp);
 	tm("fileTypeMod->data"+GString((char*) fileTypeMod->data)+"<-");
 
 
@@ -2124,7 +2124,7 @@ int db2dapi::exportTableNew(GString format, GString statement,
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strncpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i), pathSeq->elementAtPosition(i).length() );
+        GString::GStrncpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i), pathSeq->elementAtPosition(i).length() );
         pLobPathList->target.media[i-1].media_entry[pathSeq->elementAtPosition(i).length()] = 0;
     }
     //LobFiles
@@ -2142,7 +2142,7 @@ int db2dapi::exportTableNew(GString format, GString statement,
     {
         fName = dataFile+GString(k);
 		tm("Adding fName "+fName);
-        strncpy (pLobFileList->target.location[k].location_entry, fName, fName.length() );
+        GString::GStrncpy (pLobFileList->target.location[k].location_entry, fName, fName.length() );
         pLobFileList->target.location[k].location_entry[fName.length()] = 0;
 		tm("pLobFileList->target.location[k].location_entry: "+GString((char*) pLobFileList->target.location[k].location_entry)+"<-");
     }
@@ -2547,14 +2547,14 @@ int db2dapi::loadFromFileNew(GString dataFile, GSeq<GString> *pathSeq, GString f
     pSourceFileList->media_type = SQLU_CLIENT_LOCATION;
     pSourceFileList->sessions = 1;
     pSourceFileList->target.location = (sqlu_location_entry *) malloc(sizeof(sqlu_location_entry) * pSourceFileList->sessions);
-    strcpy (pSourceFileList->target.media[0].media_entry, dataFile );
+    GString::GStrcpy (pSourceFileList->target.media[0].media_entry, dataFile );
 
     tm("Allocating copyTarget...");
     pCopyTargetList = (sqlu_media_list *) malloc (sizeof(sqlu_media_list));
     pCopyTargetList->media_type = SQLU_LOCAL_MEDIA;
     pCopyTargetList->sessions = 1;
     pCopyTargetList->target.location = (sqlu_location_entry *) malloc(sizeof(sqlu_location_entry) * pCopyTargetList->sessions);
-    strcpy (pCopyTargetList->target.media[0].media_entry, copyTarget );
+    GString::GStrcpy (pCopyTargetList->target.media[0].media_entry, copyTarget );
 
     tm("Allocating LobPaths...");
     pLobPathList = (sqlu_media_list *) malloc (sizeof(sqlu_media_list));
@@ -2564,7 +2564,7 @@ int db2dapi::loadFromFileNew(GString dataFile, GSeq<GString> *pathSeq, GString f
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
 
     tm("Allocating XmlPaths...");
@@ -2575,18 +2575,18 @@ int db2dapi::loadFromFileNew(GString dataFile, GSeq<GString> *pathSeq, GString f
     pXmlFileList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pXmlFileList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pXmlFileList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pXmlFileList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
 
     tm("Action, stmt.length: "+GString(statement.length()));
     pActionString = (struct sqlchar *)malloc(statement.length()+sizeof (struct sqlchar)+1);
     pActionString->length = statement.length();
-    strncpy (pActionString->data, statement, statement.length());
+    GString::GStrncpy (pActionString->data, statement, statement.length());
     pActionString->data[statement.length()] = 0;
 
     pAction = (struct sqllob *)malloc(sizeof(sqluint32) + statement.length() + 1);
     pAction->length = statement.length();
-    strncpy(pAction->data, (char*)statement, statement.length());
+    GString::GStrncpy(pAction->data, (char*)statement, statement.length());
     pAction->data[statement.length()] = 0;
 
     tm("Action: "+GString(pAction->data)+"<-");
@@ -2595,7 +2595,7 @@ int db2dapi::loadFromFileNew(GString dataFile, GSeq<GString> *pathSeq, GString f
     tm("FileTypeMod...");
     fileTypeMod = (struct sqlchar *)malloc(modifierString.length() + sizeof (struct sqlchar) + 1);
     fileTypeMod->length = modifierString.length();
-    strncpy (fileTypeMod->data, modifierString, fileTypeMod->length);
+    GString::GStrncpy (fileTypeMod->data, modifierString, fileTypeMod->length);
     fileTypeMod->data[modifierString.length()] = 0;
     tm("FileTypeMod: "+GString(fileTypeMod->data));
 
@@ -2644,14 +2644,14 @@ int db2dapi::loadFromFileNew(GString dataFile, GSeq<GString> *pathSeq, GString f
 
 int db2dapi::uncatalogNode(GString nodeName)
 {
-    int rc = sqleuncn (nodeName, &sqlca);
+    sqleuncn (nodeName, &sqlca);
     //printf("RC uncNode: %i\n", rc);
     return sqlca.sqlcode;
 }
 
 int db2dapi::uncatalogDatabase(GString alias)
 {
-    int rc = sqleuncd (alias, &sqlca);
+    sqleuncd (alias, &sqlca);
     //printf("RC uncDB: %i\n", rc);
     return sqlca.sqlcode;
 }
@@ -2662,10 +2662,10 @@ int db2dapi::createNode(GString hostName, GString nodeName, GString port, GStrin
     struct sqle_node_tcpip tcpStruct;
     struct sqle_node_struct newNode;
 
-    strncpy(tcpStruct.hostname, hostName, SQL_HOSTNAME_SZ+1);
-    strncpy(tcpStruct.service_name, port, SQL_SERVICE_NAME_SZ+1);
-    strncpy(newNode.nodename, nodeName.subString(1, 8), SQL_NNAME_SZ + 1);
-    strncpy(newNode.comment, comment, SQL_CMT_SZ + 1);
+    GString::GStrncpy(tcpStruct.hostname, hostName, SQL_HOSTNAME_SZ+1);
+    GString::GStrncpy(tcpStruct.service_name, port, SQL_SERVICE_NAME_SZ+1);
+    GString::GStrncpy(newNode.nodename, nodeName.subString(1, 8), SQL_NNAME_SZ + 1);
+    GString::GStrncpy(newNode.comment, comment, SQL_CMT_SZ + 1);
     newNode.struct_id = SQL_NODE_STR_ID;
     newNode.protocol = SQL_PROTOCOL_TCPIP;
     sqlectnd(&newNode, &tcpStruct, &sqlca);
@@ -2793,7 +2793,7 @@ int db2dapi::loadFromFile(GString dataFile, GSeq<GString> *pathSeq, GString form
     pDataFileList->media_type = SQLU_CLIENT_LOCATION;
     pDataFileList->sessions = 1;
     pDataFileList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pDataFileList->sessions);
-    strcpy (pDataFileList->target.media[0].media_entry, dataFile );
+    GString::GStrcpy (pDataFileList->target.media[0].media_entry, dataFile );
 
     /********************************************************
    * Fill struct for LOBs
@@ -2804,7 +2804,7 @@ int db2dapi::loadFromFile(GString dataFile, GSeq<GString> *pathSeq, GString form
     pLobPathList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pLobPathList->sessions);
     for( int i = 1; i <= (int)pathSeq->numberOfElements(); ++i )
     {
-        strcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
+        GString::GStrcpy (pLobPathList->target.media[i-1].media_entry, pathSeq->elementAtPosition(i) );
     }
 
 
@@ -2814,8 +2814,8 @@ int db2dapi::loadFromFile(GString dataFile, GSeq<GString> *pathSeq, GString form
    * Action
    */
     pActionString = (struct sqlchar *)malloc(strlen(statement)+sizeof (struct sqlchar));
-    pActionString->length = strlen(statement);
-    strncpy (pActionString->data, statement, strlen(statement));
+    pActionString->length = (short)strlen(statement);
+    GString::GStrncpy (pActionString->data, statement, strlen(statement));
 
 
     /********************************************************
@@ -2831,7 +2831,7 @@ int db2dapi::loadFromFile(GString dataFile, GSeq<GString> *pathSeq, GString form
     strModifier += " "+modifierString;
     pFileTypeMod = (struct sqlchar *)malloc(strModifier.length() + sizeof (struct sqlchar));
     pFileTypeMod->length = strModifier.length();
-    strncpy (pFileTypeMod->data, strModifier, pFileTypeMod->length);
+    GString::GStrncpy (pFileTypeMod->data, strModifier, pFileTypeMod->length);
 
     /********************************************************
    * Need to set this, otherwise the tablespace of the target table will
@@ -2841,7 +2841,7 @@ int db2dapi::loadFromFile(GString dataFile, GSeq<GString> *pathSeq, GString form
     pCopyTargetList->media_type = SQLU_LOCAL_MEDIA;
     pCopyTargetList->sessions = 1;
     pCopyTargetList->target.media = (sqlu_media_entry *) malloc(sizeof(sqlu_media_entry) * pCopyTargetList->sessions);
-    strcpy (pCopyTargetList->target.media[0].media_entry, dataPath );
+    GString::GStrcpy (pCopyTargetList->target.media[0].media_entry, dataPath );
 
     pCopyTargetList = NULL;
 
@@ -2944,7 +2944,7 @@ GString db2dapi::getDbCfgForToken(GString nodeName, GString user, GString pwd, G
     {
         tm("getDbCfgForToken, alloc for string...");
         cfgParameters[0].ptrvalue = (char *)malloc(sizeof(char) * 256);
-        strcpy(cfgParameters[0].ptrvalue, "");
+        GString::GStrcpy(cfgParameters[0].ptrvalue, "");
     }
 /******************* TEST SET:
   if( !isNumToken )strcpy(cfgParameters[0].ptrvalue, "tsm_owner");

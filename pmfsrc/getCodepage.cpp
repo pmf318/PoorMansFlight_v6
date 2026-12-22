@@ -10,7 +10,6 @@ GetCodepage::GetCodepage(QWidget *parent)  :QDialog(parent)
     QLabel * hint1 = new QLabel("This file has probably not the correct codepage.", this);
     QLabel * hint2 = new QLabel("Suggested codepage", this);
 
-    int j = 0;
     codepageLE = new QLineEdit(this);
     grid->addWidget(hint1, 0, 0, 1, 4);
     grid->addWidget(hint2, 1, 0, 1, 1);

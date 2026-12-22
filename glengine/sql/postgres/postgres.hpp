@@ -97,7 +97,7 @@ private:
     ODBCDB m_odbcDB;
     GString m_strDB, m_strUID, m_strPWD, m_strHost, m_strPort, m_strEncoding, m_strOptions, m_strPwdCmd;
     signed int m_iNumberOfColumns;
-    unsigned long m_iNumberOfRows;
+    long m_iNumberOfRows;
 
     GString m_strCurrentDatabase;
     int m_iTruncationLimit;
@@ -136,7 +136,7 @@ private:
 
     int getIdentityColParams(GString table, int *seed, int * incr);
     GString exportCsvBytea(GKeyVal *pKeyVal);
-    GString exportOwnFormat(GKeyVal *pKeyVal);
+    GString exportOwnFormat(GKeyVal *pKeyVal, GKeyVal * retKeyVal);
     GString getColumnsFromCreateStmt(GString stmt);
     void addToIdxSeq(GSeq <IDX_INFO*> *indexSeq, IDX_INFO *pIdx);
     //GString importCsvBytea(GString table, GString srcFile, GString logFile, GString delim, int hasHeader, int commitCount, int byteaAsFile);
@@ -150,6 +150,7 @@ private:
     void getConstraintStmt(IDX_INFO * pIdx, GString table);
     GString getForeigneKeyStatement(GString table, GString idxName);
     bool isColFunction(GString in);
+    GString getConstraintForCol(GString schema, GString tableName, GString col);
 
     //void setSimpleColType(enum_field_types type);
 
@@ -232,7 +233,7 @@ public:                              // Public section
 
     VCExport int getAllTables(GSeq <GString > * tabSeq, GString filter = "");
 
-    VCExport GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
+    VCExport GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
 
     VCExport signed long getCost();
     VCExport void setStopThread(int stop){PMF_UNUSED(stop);}
@@ -319,7 +320,7 @@ public:                              // Public section
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal);
+    VCExport GString allPurposeFunction(GKeyVal * pKeyVal, GKeyVal * retKeyVal = NULL);
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

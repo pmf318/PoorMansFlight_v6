@@ -307,9 +307,9 @@ public:
     VCExport      long uploadBlob(GString cmd, GSeq <GString> *fileList, GSeq <long> *lobType);
     VCExport      long uploadBlob(GString cmd, char * buffer, long size);
     VCExport      long retrieveBlob( GString cmd, GString &blobFile, int writeFile = 1 );
-    VCExport      GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
-    VCExport      GString descriptorToFileOld( GString cmd, GString &blobFile, int * outSize );
-    VCExport      GString descriptorToFileNew( GString cmd, GString &blobFile, int * outSize );
+    VCExport      GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
+    VCExport      GString descriptorToFileOld( GString cmd, GString &blobFile, long * outSize );
+    VCExport      GString descriptorToFileNew( GString cmd, GString &blobFile, long * outSize );
     VCExport      short writeToFile(char* ptr, long length, GString blobFile);
 
     VCExport      int getSysTables();
@@ -383,7 +383,7 @@ public:
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal){ return "";}
+    VCExport GString allPurposeFunction(GKeyVal * , GKeyVal * ){ return "";}
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

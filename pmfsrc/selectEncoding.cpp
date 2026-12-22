@@ -93,7 +93,7 @@ SelectEncoding::SelectEncoding(DSQLPlugin* pDSQL, QWidget *parent )
 
     GSeq <GString> encList;
     m_pDSQL->getAvailableEncodings(&encList);
-    for( int i = 1; i <= encList.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)encList.numberOfElements(); ++i )
     {
         m_encListCB->addItem(encList.elementAtPosition(i));
     }
@@ -178,10 +178,10 @@ GString SelectEncoding::getEncodingFromXml(DSQLPlugin* pDSQL)
     pDSQL->currentConnectionValues(&curSet);
     GXml fXml;
     int erc = fXml.readFromFile(SelectEncoding::getEncFileName());
-    if( erc ) return NULL;
+    if( erc ) return "";
 
     GXmlNode *encNodes = fXml.nodeFromXPath("/Encodings");
-    if( encNodes == NULL ) return NULL;
+    if( encNodes == NULL ) return "";
 
     int count = encNodes->childCount();
     for(int i=1; i <= count; ++i )
@@ -259,6 +259,7 @@ int SelectEncoding::saveAsXml()
         printf("%s\n", (char*) gXml.toString());
         printf("-------gXML end -------------\n");
     }
+    return 0;
 }
 
 int SelectEncoding::convertToXml()

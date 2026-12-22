@@ -68,11 +68,11 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
 
     ixfRB = new QRadioButton("IXF format, see 'Options' for details", this);
     delRB = new QRadioButton("DEL format, see 'Options' for details", this);
-    wsfRB = new QRadioButton("WSF format, see 'Options' for details", this);
+    wsfRB = new QRadioButton("WSF format", this);
     ddlRB = new QRadioButton("As SQL", this);
     txtRB = new QRadioButton("Plain text", this);
     csvRB = new QRadioButton("CSV format: Flat file, see 'Options' for details", this);
-    psqlRB = new QRadioButton("PGSQL Ex/Import: Creates a base64 file for each row.\nUse this to export/import data", this);
+    psqlRB = new QRadioButton("Compressed file for Ex/Import", this);
 	formGroup->addButton(ixfRB);
 	formGroup->addButton(delRB);
 	formGroup->addButton(wsfRB);
@@ -117,7 +117,7 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
 	//Export LOBs
 	exportLobCB = new QCheckBox(this);
 	//exportLobCB->setGeometry(20, 180, 430, 20);
-    exportLobCB->setText("Export LOBs to file(s)");
+    exportLobCB->setText("Export LOBs to file(s), see 'Options'");
 	
 
     QGroupBox * rbGroupBox = new QGroupBox();
@@ -135,6 +135,7 @@ ExportBox::ExportBox(DSQLPlugin* pDSQL, QWidget *parent, GString *prevDir)
         wsfRB->hide();
         ddlRB->hide();
         txtRB->hide();
+        exportLobCB->hide();
         frmLayout->addWidget(csvRB);
         frmLayout->addWidget(psqlRB);
     }
@@ -663,7 +664,6 @@ void ExportBox::startExport()
         GString encoding = m_pExpImpOptions->getComboBoxValue(ExpImpOptions::TYP_CSV, "Encoding");
         if( !delim.strip().length() ) delim = "|";
 
-        unsigned int i, j;
         GKeyVal keyValSeq;
         if( csvRB->isChecked() ) keyValSeq.add("EXPORT_TO_CSV", "");
         else if( psqlRB->isChecked() ) keyValSeq.add("EXPORT_TO_OWN", "");
@@ -680,9 +680,26 @@ void ExportBox::startExport()
         if( exportLobCB->isChecked()  )keyValSeq.add("EXPORT_LOBS", "1");
         else keyValSeq.add("EXPORT_LOBS", "0");
 
-
-        GString err = pDSQL->allPurposeFunction(&keyValSeq);
+        GKeyVal outFileSeq;
+        GString err = pDSQL->allPurposeFunction(&keyValSeq, &outFileSeq);
         if( err.length() ) m_gstrExpErr = err;
+        else if( psqlRB->isChecked() )
+        {
+            GString exportFile = path+"/"+file;
+            GFile outFile(exportFile);
+
+            QStringList qFileList;
+            qFileList.append(exportFile);
+            for(int i = 1; i <= outFile.lines(); ++i )
+            {
+                qFileList.append(outFile.getLine(i));
+            }
+            Helper::compressMultipleFiles(qFileList, exportFile);
+            for(int i = 1; i <= outFile.lines(); ++i )
+            {
+                remove(outFile.getLine(i));
+            }
+        }
 //        if( codePage.strip().length() )
 //        {
 //            Helper::convertFileToCodePage(path+file, path+file+"."+codePage, codePage);
@@ -792,7 +809,7 @@ GString ExportBox::createExportSelectForPgsql(GString selCmd)
     tmpCmd = "select ";
     if( isFullselect )
     {
-        for( int i=1; i<=pDSQL->numberOfColumns(); ++i)
+        for( int i=1; i<=(int)pDSQL->numberOfColumns(); ++i)
         {
             colName = pDSQL->hostVariable(i);
             if( pDSQL->isLOBCol(i)) tmpCmd += "translate(encode("+colName+",'base64'), E'\n', ''),";
@@ -803,7 +820,7 @@ GString ExportBox::createExportSelectForPgsql(GString selCmd)
 
         return tmpCmd;
     }
-    for( int i=1; i<=pDSQL->numberOfColumns(); ++i)
+    for( int i=1; i<= (int)pDSQL->numberOfColumns(); ++i)
     {
         colName = pDSQL->hostVariable(i);
         if( pDSQL->isLOBCol(i))

@@ -1,6 +1,6 @@
 //
 //  This file is part of PMF (Poor Man's Flight), see README.PMF for details
-//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt 
+//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt
 //
 /*********************************************************************
 *********************************************************************/
@@ -15,8 +15,90 @@
 
 #include <ctype.h>
 #include <wctype.h>
-//#define MAKE_SEC
+#include <stdarg.h>
 
+// Portable, bounds-checked replacements for strcpy/strcat/memcpy/sprintf.
+// destSize is the *total* capacity of dest, terminating NUL included for
+// the string variants; every write is clamped to fit inside it, so these
+// compile and behave the same under MSVC, gcc and clang.
+
+
+void GString::gs_memcpy(void* dest, size_t destSize, const void* src, size_t count)
+{
+    if( destSize == 0 ) return;
+    if( count > destSize ) count = destSize;
+    memcpy(dest, src, count);
+}
+
+void GString::gs_strcpy(char* dest, size_t destSize, const char* src)
+{
+    //printf("GString::gs_strcpy in: %s\n", src);
+    if( destSize == 0 ) return;
+    size_t n = strlen(src);
+    if( n > destSize - 1 ) n = destSize - 1;
+    memcpy(dest, src, n);
+    dest[n] = 0;
+    //printf("GString::gs_strcpy out: %s, len:%i\n", dest, destSize);
+}
+
+void GString::gs_strcat(char* dest, size_t destSize, const char* src)
+{
+    size_t used = strlen(dest);
+    if( used >= destSize ) return;
+    gs_strcpy(dest + used, destSize - used, src);
+}
+
+
+int GString::gs_sprintf(char* dest, size_t destSize, const char* fmt, ...)
+{
+    if( destSize == 0 ) return 0;
+    va_list args;
+    va_start(args, fmt);
+    int res = vsnprintf(dest, destSize, fmt, args);
+    va_end(args);
+    return res;
+}
+
+void GString::GStrncpy(char* dest, const char* src, size_t destSize)
+{
+    gs_strcpy(dest, destSize+1, src);
+}
+
+void GString::GStrcpy(char* dest, const char* src)
+{
+    int destSize = (int)strlen(src)+1;
+    gs_strcpy(dest, destSize, src);
+}
+
+int GString::GSprintf(char* dest, const char* fmt, ...)
+{
+    int destSize = (int)strlen(dest);
+    va_list args;
+    va_start(args, fmt);
+    int res = gs_sprintf(dest, destSize, fmt, args);
+    va_end(args);
+    return res;
+}
+
+
+// Portable replacement for sscanf(p, "%2hx", &ch): parses exactly the two
+// hex digits at p, never touches anything past them.
+static unsigned char gs_hexbyte(const char* p)
+{
+    int hi = (p[0] >= '0' && p[0] <= '9') ? p[0] - '0' :
+             (p[0] >= 'A' && p[0] <= 'F') ? 10 + (p[0] - 'A') :
+             (p[0] >= 'a' && p[0] <= 'f') ? 10 + (p[0] - 'a') : 0;
+    int lo = (p[1] >= '0' && p[1] <= '9') ? p[1] - '0' :
+             (p[1] >= 'A' && p[1] <= 'F') ? 10 + (p[1] - 'A') :
+             (p[1] >= 'a' && p[1] <= 'f') ? 10 + (p[1] - 'a') : 0;
+    return (unsigned char)((hi << 4) | lo);
+}
+
+// Source - https://stackoverflow.com/a/59948868
+// Posted by Botje
+// Retrieved 2026-08-13, License - CC BY-SA 4.0
+
+static unsigned long _ulGStringInstanceCount = 0;
 
 std::string base64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -54,7 +136,7 @@ GString GString::version()
 void GString::tm(const char* message)
 {
     if( !_iGStringDebug ) return;
-    printf(" >GString[%lu]: %s\n", m_ulInstance, message);
+    //printf(" >GString[%lu]: %s\n", m_ulInstance, message);
 #ifdef MAKE_VC
     _flushall();
 #endif
@@ -145,12 +227,13 @@ GString::GString(const char* chrs, signed long max, GSTR_TYPE type)
         return;
     }
 
-    if( max < 0 ) size = strlen(chrs);
+
+    if( max < 0 ) size = getLen(chrs);
     else size = max;
+
     ptr = new char[size+1];
 
-    //strcpy(ptr, chrs);
-    memcpy(ptr, chrs, size);
+    gs_memcpy(ptr, size+1, chrs, size);
     ptr[size] = 0;
     tm("Constructor char*...Done.");
 }
@@ -168,12 +251,13 @@ GString::GString( const unsigned char* chrs, signed long max )
         size = 0;
         return;
     }
-    if( max < 0 ) size = strlen((char*)chrs);
+    if( max < 0 ) size = getLen((char*)chrs);
     else size = max;
     fillBuf((char*) chrs, size);
 
     tm("Constructor unsigned char*...Done.");
 }
+
 
 GString::GString(const char aChar)
 {
@@ -196,11 +280,8 @@ GString::GString(const double & aDouble, const int prec){
     tm("Constructor double...");
     ptr = 0;
     char buffer[50];
-#if defined(MAKE_VC) || defined (__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%*E", prec, aDouble);
-#else
     int res = snprintf(buffer, 50, "%*E", prec, aDouble);
-#endif
+
     if( res < 0 ) printf("  --> ERC In Double\n");
     fillBuf(buffer, res);
     tm("Constructor double...Done.");
@@ -211,26 +292,19 @@ GString::GString(const long double & aDouble, int prec){
     tm("Constructor double...");
     ptr = 0;
     char buffer[50];
-#if defined(MAKE_VC) || defined (__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%.*LE", prec, aDouble);
-#else
     int res = snprintf(buffer, 50, "%.*LE", prec, aDouble);
-#endif
     if( res < 0 ) printf("  --> ERC In LongDouble\n");
     fillBuf(buffer, res);
     tm("Constructor double...Done.");
 }
+
 
 GString::GString(const signed short & aShort){
     m_ulInstance = _ulGStringInstanceCount++;
     tm("Constructor short...");
     ptr = 0;
     char buffer [50];
-#if defined(MAKE_VC) || defined (__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%d", aShort);
-#else
     int res = snprintf(buffer, 50, "%d", aShort);
-#endif
     if( res < 0 ) printf("  --> ERC In short\n");
     fillBuf(buffer, res);
 
@@ -241,11 +315,7 @@ GString::GString(const unsigned short & aShort){
     tm("Constructor unsigned short...");
     ptr = 0;
     char buffer [50];
-#if defined(MAKE_VC) || defined (__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%u", aShort);
-#else
     int res = snprintf(buffer, 50, "%u", aShort);
-#endif
     if( res < 0 ) printf("  --> ERC In unsigned short\n");
     fillBuf(buffer, res);
 
@@ -257,11 +327,7 @@ GString::GString(const signed int & aInt){
     tm("Constructor int...");
     ptr = 0;
     char buffer [50];
-#if defined(MAKE_VC) || defined (__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%d", aInt);
-#else
     int res = snprintf(buffer, 50, "%d", aInt);
-#endif
     if( res < 0 ) printf("  --> ERC In int\n");
     fillBuf(buffer, res);
     tm("Constructor int...Done.");
@@ -272,11 +338,7 @@ GString::GString(const unsigned int & aInt){
     tm("Constructor unsigned int...");
     ptr = 0;
     char buffer [50];
-#if defined(MAKE_VC) || defined(__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%u", aInt);
-#else
     int res = snprintf(buffer, 50, "%u", aInt);
-#endif
     if( res < 0 ) printf("  --> ERC In unsigned int\n");
     fillBuf(buffer, res);
     tm("Constructor unsigned int...Done.");
@@ -286,11 +348,7 @@ GString::GString(const unsigned long & aLong){
     tm("Constructor long...");
     ptr = 0;
     char buffer [200];
-#if defined(MAKE_VC) || defined(__MINGW32__)
-    int res = sprintf_s(buffer, 200, "%u", aLong);
-#else
     int res = snprintf(buffer, 200, "%lu", aLong);
-#endif
     if( res < 0 ) printf("  --> ERC In unsigned long\n");
     //printf("GString ctor signed long: size %i, as int: %i, as lu: %lu\n", size, aLong, aLong);
     fillBuf(buffer, res);
@@ -304,11 +362,7 @@ GString::GString(const signed long & aLong){
     ptr = 0;
     char buffer [50];
     //size = (signed long) sprintf(buffer, "%ld", aLong);
-#if defined(MAKE_VC) || defined(__MINGW32__)
-    int res  = (signed long) sprintf_s(buffer, 50, "%ld", aLong);
-#else
     int res  = (signed long) snprintf(buffer, 50, "%ld", aLong);
-#endif
     if( res < 0 ) printf("  --> ERC In long\n");
     fillBuf(buffer, res);
     tm("Constructor long...Done.");
@@ -319,11 +373,7 @@ GString::GString(const  float & aFloat){
     tm("Constructor float...");
     ptr = 0;
     char buffer [50];
-#if defined(MAKE_VC) || defined(__MINGW32__)
-    int res = sprintf_s(buffer, 50, "%f", aFloat);
-#else
     int res = snprintf(buffer, 50, "%f", aFloat);
-#endif
     if( res < 0 ) printf("  --> ERC In float\n");
     fillBuf(buffer, res);
     tm("Constructor float...Done.");
@@ -339,10 +389,11 @@ GString::GString(std::string s)
         return;
     }
     else ptr = new char[s.size() + 1];
-    size = s.size();
-    ptr[size] = 0;
-    strcpy(ptr, s.c_str());
+    size = (signed long) s.size();
+
+    gs_strcpy(ptr, size+1, s.c_str());
 }
+
 
 #if defined(MAKE_VC) || defined(__MINGW32__)
 GString::GString(const int64_t & aBigInt)
@@ -351,7 +402,7 @@ GString::GString(const int64_t & aBigInt)
     tm("Constructor bigInt...");
     ptr = 0;
     char buffer [21];
-    int res = sprintf_s(buffer, 21, "%I64d", aBigInt);
+    int res = snprintf(buffer, 21, "%I64d", aBigInt);
     if( res < 0 ) printf("  --> ERC In bigInt");
     fillBuf(buffer, res);
     tm("Constructor bigInt...Done.");
@@ -362,7 +413,7 @@ GString::GString(const uint64_t & aBigInt)
     tm("Constructor bigInt...");
     ptr = 0;
     char buffer [21];
-    int res = sprintf_s(buffer, 21, "%I64u", aBigInt);
+    int res = snprintf(buffer, 21, "%I64u", aBigInt);
     if( res < 0 ) printf("  --> ERC In bigInt");
     fillBuf(buffer, res);
     tm("Constructor bigInt...Done.");
@@ -387,7 +438,7 @@ GString &GString::operator=(const char * chrs)
     if( ptr != chrs )
     {
         if( ptr != 0 ) delete [] ptr;
-        size = strlen(chrs);
+        size = getLen(chrs);
         //!!ptr = new char[size+1];
         fillBuf( (char*) chrs, size );
         ptr[size] = 0;
@@ -418,7 +469,7 @@ GString &GString::operator=(const GString gStr)
     {
         if( ptr != 0 ) delete [] ptr;
         /*****
-     size = strlen(gStr.ptr);
+     size = getLen(gStr.ptr);
      ptr = new char[size+1];
      strcpy(ptr, gStr.ptr);
       *****/
@@ -453,17 +504,17 @@ GString GString::operator+(const GString x){
     return addBuf( x.ptr );
 }
 
-char& GString::operator [] (unsigned long pos){
+char& GString::operator [] (signed long pos){
     tm("Operator [signed long] ...");
     if( pos < 1 ) pos = 1;
-    if( pos > strlen(ptr) ) pos = strlen(ptr);
+    if( pos > getLen(ptr) ) pos = getLen(ptr);
     tm("Operator [] ...Done.");
     return ptr[pos -1];
 }
 char& GString::operator [] (int pos){
     tm("Operator [int] ...");
     if( pos < 1 ) pos = 1;
-    if( pos > (signed)strlen(ptr) ) pos = strlen(ptr);
+    if( pos > (signed)getLen(ptr) ) pos = getLen(ptr);
     tm("Operator [] ...Done.");
     return ptr[pos -1];
 }
@@ -546,8 +597,19 @@ char* GString::asChar(){
     return ptr;
 }
 
-unsigned long GString::length() const{
-    return strlen(ptr);
+signed long GString::getLen(const char* s)
+{
+    return strlen(s) > INT32_MAX ? INT32_MAX : (signed long)strlen(s);
+}
+
+signed long GString::getLen(char* s)
+{
+    return strlen(s) > INT32_MAX ? INT32_MAX : (signed long)strlen(s);
+}
+
+signed long GString::length() const
+{
+    return strlen(ptr) > INT32_MAX ? INT32_MAX : (signed long)strlen(ptr);
 }
 void GString::toHex(const char* chrs, signed long max)
 {
@@ -563,13 +625,14 @@ void GString::toHex(const char* chrs, signed long max)
     for(int i=0; i<max; i++)
     {
         c = chrs[i];
+        signed long remaining = size + 1 - i*2;
         //instead of "(unsigned char)" we could use "%hhX": sprintf(tmp+i*2, "%hhX", (long)ptr[i]);
-        if( c == 12 ) sprintf(ptr+i*2, "%s", "0C");
-        else if( c == 10 ) sprintf(ptr+i*2,"%s", "0A");
-        else if( c == 13 ) sprintf(ptr+i*2,"%s", "0D");
-        else if( c == 0 ) sprintf(ptr+i*2, "%s", "00");
-        else if( !c ) sprintf(ptr+i*2, "%s", "00");
-        else sprintf(ptr+i*2, "%02lX", (long)(unsigned char)chrs[i]);
+        if( c == 12 ) gs_sprintf(ptr+i*2, remaining, "%s", "0C");
+        else if( c == 10 ) gs_sprintf(ptr+i*2, remaining, "%s", "0A");
+        else if( c == 13 ) gs_sprintf(ptr+i*2, remaining, "%s", "0D");
+        else if( c == 0 ) gs_sprintf(ptr+i*2, remaining, "%s", "00");
+        else if( !c ) gs_sprintf(ptr+i*2, remaining, "%s", "00");
+        else gs_sprintf(ptr+i*2, remaining, "%02lX", (long)(unsigned char)chrs[i]);
     }
 
     tm("::toHex end");
@@ -596,8 +659,8 @@ void GString::fromDBCS(const char *chrs, signed long max)
         */
 
         //printf("String::fromDBCS, i: %i, ic: %i\n", i, ic);
-        if( ic < 127*265 ) ptr[i] = (signed char) ic / 256;
-        else sprintf( ptr+i, "%x", chrs[i]) ;
+        if( ic < 127*256 ) ptr[i] = (signed char) ic / 256;
+        else gs_sprintf( ptr+i, size+1-i, "%x", chrs[i]) ;
     }
 
 }
@@ -611,7 +674,7 @@ void GString::fromInt(const char *chrs, signed long max)
 
     for(int i = 0; i < max; ++i)
     {
-        //if( i >= strlen(chrs)) break;
+        //if( i >= getLen(chrs)) break;
         ptr[i] = (char) chrs[i];
     }
 
@@ -621,7 +684,7 @@ void GString::fromInt(const char *chrs, signed long max)
  * Convert HEX data (i.e. "491FC7D8CC8CE74192243C89FCBBC194") to
  * binary data.
  * Code is not beautiful, but works. For now.
- * ToDo: Check LEN vs strlen(chrs), either err or fill ptr to LEN
+ * ToDo: Check LEN vs getLen(chrs), either err or fill ptr to LEN
  *
  **************************************/
 void GString::hexToBin(const char *chrs, signed long len)
@@ -639,7 +702,7 @@ void GString::hexToBin(const char *chrs, signed long len)
     short unsigned int ch;
     for(int i = 0 ; i < len/2; ++i )
     {
-        sscanf((char*)chrs, "%2hx", &ch );
+        ch = gs_hexbyte(chrs);
         chrs += 2;
         ptr[i] = ch;
 
@@ -662,12 +725,12 @@ void GString::sayIt(){
     printf("%s\n", ptr);
 }
 
-signed long GString::indexOf(const GString x, unsigned long startPos){
+signed long GString::indexOf(const GString x, signed long startPos){
     tm("Member indexOf( GString )");
     if( ptr == 0 ) return 0;
-    if( startPos > strlen(ptr)) return 0;
+    if( startPos > getLen(ptr)) return 0;
     char *dest;
-    unsigned long r;
+    signed long r;
     dest = strstr(ptr+startPos, x.ptr);
     if( dest == NULL ){ tm("indexOf: Ret 0"); return 0;}
     else {
@@ -676,35 +739,35 @@ signed long GString::indexOf(const GString x, unsigned long startPos){
         return r;
     }
 }
-signed long GString::indexOf(const char aChar, unsigned long startPos){
+signed long GString::indexOf(const char aChar, signed long startPos){
     tm("Member indexOf( char )");
     if( ptr == 0 ) return 0;
-    if( startPos > strlen(ptr)) return 0;
+    if( startPos > getLen(ptr)) return 0;
     char * dest;
     dest = strchr(ptr+startPos, aChar);
     if( dest == NULL ) return 0;
     else return (dest - ptr + 1);
 }
 
-signed long GString::indexOf(const char* x, unsigned long startPos){
+signed long GString::indexOf(const char* x, signed long startPos){
     if( ptr == 0 ) return 0;
     tm("Member indexOf( char* )");
     char *dest;
-    if( startPos > strlen(ptr)) return 0;
+    if( startPos > getLen(ptr)) return 0;
     dest = strstr(ptr+startPos, x);
     if( dest == NULL ) return 0;
     else return( dest - ptr + 1);
 }
 
-GString GString::leftJustify(unsigned long count, char padChar){
+GString GString::leftJustify(signed long count, char padChar){
     tm("Member leftJustify...");
-    if( count == strlen(ptr) ) return *this;
+    if( count == getLen(ptr) ) return *this;
 
-    size = strlen(ptr);
+    size = getLen(ptr);
 
     char* tmp = new char[count+1];
     if( count < size ){
-        strncpy(tmp, ptr, count);
+        gs_strcpy(tmp, count+1, ptr);
     }
     else{
         memset(tmp, padChar, count);
@@ -712,7 +775,7 @@ GString GString::leftJustify(unsigned long count, char padChar){
     }
     tmp[count]=0;
     if( ptr != 0 ) delete [] ptr;
-    size = strlen(tmp);
+    size = getLen(tmp);
     //!!ptr = new char[size+1];
     //!!strcpy(ptr, tmp);
     fillBuf(tmp);
@@ -720,11 +783,11 @@ GString GString::leftJustify(unsigned long count, char padChar){
     tm("Member leftJustify...Done.");
     return *this;
 }
-GString GString::rightJustify(unsigned long count, char padChar){
+GString GString::rightJustify(signed long count, char padChar){
     tm("Member rightJustify...");
-    if( count == strlen(ptr) ) return *this;
+    if( count == getLen(ptr) ) return *this;
     char* tmp = new char[count+1];
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( count < size ){
         memcpy(tmp, ptr+size-count, count);
     }
@@ -734,7 +797,7 @@ GString GString::rightJustify(unsigned long count, char padChar){
     }
     tmp[count]=0;
     if( ptr != 0 ) delete [] ptr;
-    size = strlen(tmp);
+    size = getLen(tmp);
     //!!ptr = new char[size+1];
     //!!strcpy(ptr, tmp);
     fillBuf(tmp);
@@ -745,7 +808,7 @@ GString GString::rightJustify(unsigned long count, char padChar){
 
 
 
-unsigned long GString::lastIndexOf(const char aChar)
+signed long GString::lastIndexOf(const char aChar)
 {
     tm("Member lastIndexOf(char)");
     if( ptr == 0 ) return 0;
@@ -755,32 +818,32 @@ unsigned long GString::lastIndexOf(const char aChar)
     else return 0;
 }
 
-unsigned long GString::lastIndexOf(const char *aStr)
+signed long GString::lastIndexOf(const char *aStr)
 {
     tm("Member lastIndexOf(char*)...");
     if( ptr == 0 ) return 0;
-    char* tmp = new char[strlen(ptr)+1];
-    strcpy(tmp, ptr);
-    size = strlen(ptr);
-    unsigned long i, pos = 0;
+    char* tmp = new char[getLen(ptr)+1];
+    gs_strcpy(tmp, getLen(ptr)+1, ptr);
+    size = getLen(ptr);
+    signed long i, pos = 0;
     for( i = 0; i < size; ++ i ){
-        if( !memcmp( tmp+i, aStr, strlen(aStr)) ) pos = i + 1;
+        if( !memcmp( tmp+i, aStr, getLen(aStr)) ) pos = i + 1;
     }
     delete [] tmp;
     tm("Member lastIndexOf(char*)...Done.");
     return pos;
 }
-unsigned long GString::lastIndexOf(GString ipstr)
+signed long GString::lastIndexOf(GString ipstr)
 {
     tm("Member lastIndexOf(GString)");
     if( ptr == 0 ) return 0;
     return lastIndexOf((char*)ipstr);
 }
 
-GString & GString::remove(unsigned long startPos, signed long count){
+GString & GString::remove(signed long startPos, signed long count){
     tm("Member remove...");
     if( startPos == 0 ) startPos = 1;
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( startPos > size ) return *this;
     if( count + startPos - 1 > size ) count = size - startPos + 1;
     char* tmp = new char[size-count+1];
@@ -789,9 +852,9 @@ GString & GString::remove(unsigned long startPos, signed long count){
 
     tmp[size-count] = 0;
     delete [] ptr;
-    size = strlen(tmp);
+    size = getLen(tmp);
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     ptr[size] = 0;
     delete [] tmp;
     tm("Member remove...Done.");
@@ -800,7 +863,7 @@ GString & GString::remove(unsigned long startPos, signed long count){
 GString & GString::removeAll(char aChar)
 {
     char* tmp = new char[size+1];
-    unsigned long i, j = 0;
+    signed long i, j = 0;
     for( i = 0; i < size; ++ i )
     {
         if( ptr[i] != aChar )
@@ -813,7 +876,7 @@ GString & GString::removeAll(char aChar)
     tmp[size] = 0;
     delete [] ptr;
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     ptr[size] = 0;
     delete [] tmp;
     return *this;
@@ -822,7 +885,7 @@ GString & GString::removeAll(char aChar)
 GString & GString::removeButOne(char aChar)
 {
     char* tmp = new char[size+1];
-    unsigned long i, j = 0;
+    signed long i, j = 0;
     for( i = 0; i < size; ++ i )
     {
         if( i+1 < size && ptr[i] == aChar && ptr[i+1] == aChar ) continue;
@@ -836,7 +899,7 @@ GString & GString::removeButOne(char aChar)
     tmp[size] = 0;
     delete [] ptr;
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     ptr[size] = 0;
     delete [] tmp;
     return *this;
@@ -853,14 +916,14 @@ GString GString::change(GString oldStr, GString newStr)
         ret += newStr;
         org.remove( 1, org.indexOf(oldStr)+oldStr.length()-1 );
     }
-    ret += org;    
+    ret += org;
     return ret;
 }
 
 GString GString::change(char oldChar, char newChar)
 {
     char* tmp = new char[size+1];
-    unsigned long i, j = 0;
+    signed long i, j = 0;
     for( i = 0; i < size; ++ i )
     {
         if( ptr[i] == oldChar ) tmp[j] = newChar;
@@ -871,7 +934,7 @@ GString GString::change(char oldChar, char newChar)
     tmp[size] = 0;
     delete [] ptr;
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     ptr[size] = 0;
     delete [] tmp;
     return *this;
@@ -906,18 +969,18 @@ GString GString::stripLeading(char aChar)
      has been modified.
     */
     tm("Member stripLeading(char)...");
-    //char* tmp = new char[strlen(ptr)+1];
+    //char* tmp = new char[getLen(ptr)+1];
     char* tmp = new char[size+1];
-    unsigned long count = 0;
+    signed long count = 0;
     while( ptr[count] == aChar ){ ++count; };
     memcpy( tmp, ptr+count, size-count );
     tmp[ size - count ] = 0;
 
     delete [] ptr;
-    //size = strlen(tmp);
+    //size = getLen(tmp);
     size -= count;
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     delete [] tmp;
     tm("Member stripLeading(char)...Done.");
     return *this;
@@ -925,7 +988,7 @@ GString GString::stripLeading(char aChar)
 
 GString GString::stripLeading(GString str)
 {
-    if( str.length() > strlen(ptr) ) return *this;
+    if( str.length() > getLen(ptr) ) return *this;
     GString tmp = GString(ptr);
     while( tmp.indexOf(str) == 1 )
     {
@@ -934,15 +997,15 @@ GString GString::stripLeading(GString str)
     delete [] ptr;
     size = tmp.length();
     ptr = new char[size+1];
-    strcpy(ptr, tmp.ptr);
+    gs_strcpy(ptr, size+1, tmp.ptr);
     return *this;
 }
 
 GString GString::stripTrailing(char aChar){
     tm("Member stripTrailing(char)...");
-    char* tmp = new char[strlen(ptr)+1];
-    signed long count = strlen(ptr)-1;
-    size = strlen(ptr);
+    char* tmp = new char[getLen(ptr)+1];
+    signed long count = getLen(ptr)-1;
+    size = getLen(ptr);
     while( ptr[count] == aChar )
     {
         count--;
@@ -952,16 +1015,16 @@ GString GString::stripTrailing(char aChar){
     tmp[ count+1 ] = 0;
 
     delete [] ptr;
-    size = strlen(tmp);
+    size = getLen(tmp);
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     delete [] tmp;
     tm("Member stripTrailing(char)...Done.");
     return *this;
 }
 GString GString::stripTrailing(GString str){
     tm("Member stripTrailing(char *)...");
-    signed long pos = strlen(ptr)-str.length();
+    signed long pos = getLen(ptr)-str.length();
     if( pos < 0 ) return *this;
     if( str.length() == 0 ) return *this;
     if( str.length() == 1 ) return stripTrailing(str[0]);
@@ -970,9 +1033,9 @@ GString GString::stripTrailing(GString str){
     while( !memcmp(ptr+pos, str, str.length())  )
     {
         ptr[pos] = '\0';
-        pos = strlen(ptr)-str.length();
+        pos = getLen(ptr)-str.length();
     }
-    size = strlen(ptr);
+    size = getLen(ptr);
     tm("Member stripTrailing(char *)...Done.");
 
     //In case of emergency: Something like:   ptr = p - size;
@@ -982,10 +1045,10 @@ GString GString::stripTrailing(GString str){
 GString GString::strip(const char* aStr)
 {
     tm("Member strip(char*)...");
-    unsigned long lng, tmpLng;
-    lng = strlen(aStr);
+    signed long lng, tmpLng;
+    lng = getLen(aStr);
 
-    if( lng > strlen(ptr) )return *this;
+    if( lng > getLen(ptr) )return *this;
 
     GString str = GString(aStr);
     if( str == *this ) return "";
@@ -1010,8 +1073,8 @@ GString GString::strip(char aChar){
     tm("Member strip(char)...");
     //cout << "**PTR: "<<ptr<<endl;
     signed long upper, lower;
-    if( strlen(ptr) == 0 || ptr == 0 ) return *this;
-    upper = strlen(ptr)-1;
+    if( getLen(ptr) == 0 || ptr == 0 ) return *this;
+    upper = getLen(ptr)-1;
     lower = 0;
     while( ptr[upper] == aChar )
     {
@@ -1020,7 +1083,7 @@ GString GString::strip(char aChar){
     };
     while( ptr[lower] == aChar ){ lower++;};
 
-    if( lower == (signed long) strlen(ptr) )
+    if( lower == (signed long) getLen(ptr) )
     {
         delete [] ptr;
         ptr = new char[1];
@@ -1031,17 +1094,17 @@ GString GString::strip(char aChar){
 
     if( upper-lower+1 < 0 ) return *this;
 
-    char* tmp = new char[strlen(ptr)+1];
-    char* src = new char[strlen(ptr)+1];
-    strcpy(src, ptr);
+    char* tmp = new char[getLen(ptr)+1];
+    char* src = new char[getLen(ptr)+1];
+    gs_strcpy(src, getLen(ptr)+1, ptr);
 
     memcpy( tmp, ptr+lower, upper-lower +1 );
     tmp[ upper - lower + 1 ] = 0;
 
     delete [] ptr;
-    size = strlen(tmp);
+    size = getLen(tmp);
     ptr = new char[size+1];
-    strcpy(ptr, tmp);
+    gs_strcpy(ptr, size+1, tmp);
     delete [] tmp;
     delete [] src;
     tm("Member strip(char)...Done.");
@@ -1051,12 +1114,12 @@ GString  GString::subString(signed long startPos, signed long count, char padCha
     tm("Member subString...Start");
     GString ret;
     if( startPos < 1 ) startPos = 1;
-    if( startPos > (signed)strlen(ptr) ) return (ret = "");
+    if( startPos > (signed)getLen(ptr) ) return (ret = "");
     if( count <= 0 ) return GString("");
     //   if( count < 0 ) return GString(ptr);
     char * tmp = new char[count+1];
     memset(tmp, padChar, count);
-    if( (startPos + count ) > (signed)strlen(ptr) ) count = strlen(ptr) - startPos + 1;
+    if( (startPos + count ) > (signed)getLen(ptr) ) count = getLen(ptr) - startPos + 1;
     memcpy(tmp, ptr+startPos-1, count);
     tmp[count] = 0;
     ret = tmp;
@@ -1065,51 +1128,51 @@ GString  GString::subString(signed long startPos, signed long count, char padCha
     return ret;
 }
 
-unsigned long GString::occurrencesOf(char chr)
+signed long GString::occurrencesOf(char chr)
 {
     tm("Member occurrencesOf(char)...");
 
     char * org = ptr;
-    unsigned long i, cnt;
+    signed long i, cnt;
     for (i=0; ptr[i]; ptr[i]==chr ? i++ : *ptr++);
     ptr = org;
     return i;
 
     cnt = 0;
-    for(i=0; i<strlen(ptr); ++i)
+    for(i=0; i<getLen(ptr); ++i)
     {
         if( ptr[i] == chr ) cnt++;
     }
     tm("Member occurrencesOf(char)...Done.");
     return cnt;
 }
-unsigned long GString::occurrencesOf(const char* str)
+signed long GString::occurrencesOf(const char* str)
 {
     tm("Member occurrencesOf(char*)...");
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( 0 == size ) return 0;
-    if( strlen(str) > size ) return 0;
+    if( getLen(str) > size ) return 0;
 
-    char* tmp = new char[strlen(ptr)+1];
-    strcpy(tmp, ptr);
+    char* tmp = new char[getLen(ptr)+1];
+    gs_strcpy(tmp, getLen(ptr)+1, ptr);
     tmp[size] = '\0';
-    unsigned long i, count;
+    signed long i, count;
     count = 0;
 
 
     //Seriously not good: memcmp on ''
-    //for(i=0; i<strlen(ptr); ++i)
+    //for(i=0; i<getLen(ptr); ++i)
     //This is better:
-    for( i=0; i <= size - strlen(str); ++i )
+    for( i=0; i <= size - getLen(str); ++i )
     {
-        if( !memcmp( tmp+i, str, strlen(str)) ) ++count;
+        if( !memcmp( tmp+i, str, getLen(str)) ) ++count;
     }
     delete [] tmp;
     tm("Member occurrencesOf(char*)...Done.");
     return count;
 }
 
-unsigned long GString::occurrencesOf(GString ipstr)
+signed long GString::occurrencesOf(GString ipstr)
 {
     tm("Member occurrencesOf(GString)");
     return occurrencesOf((char*) ipstr);
@@ -1121,18 +1184,18 @@ GString GString::insert(GString inStr, signed long index)
     tm("Member insert...");
     if( index < 1 ) index = 1;
     index -= 1;
-    if( index > (signed)strlen(ptr) ) return *this;
-	
-	char * str = inStr.ptr;
-    char * tmp = new char[strlen(ptr)+strlen(str)+1];
+    if( index > (signed)getLen(ptr) ) return *this;
+
+    char * str = inStr.ptr;
+    char * tmp = new char[getLen(ptr)+getLen(str)+1];
     memcpy(tmp, ptr, index);
-    memcpy(tmp+index, str, strlen(str));
-    memcpy(tmp+index+strlen(str), ptr+index, strlen(ptr)-index);
-    tmp[strlen(ptr)+strlen(str)] = 0;
+    memcpy(tmp+index, str, getLen(str));
+    memcpy(tmp+index+getLen(str), ptr+index, getLen(ptr)-index);
+    tmp[getLen(ptr)+getLen(str)] = 0;
     if( ptr ) delete[] ptr;
-    ptr = new char[strlen(tmp)+1];
-    strcpy( ptr, tmp );
-    size = strlen(ptr);
+    ptr = new char[getLen(tmp)+1];
+    gs_strcpy( ptr, getLen(tmp)+1, tmp );
+    size = getLen(ptr);
     ptr[size] = 0;
     delete[] tmp;
     tm("Member insert...Done.");
@@ -1142,7 +1205,7 @@ GString GString::insert(GString inStr, signed long index)
 GString GString::translate(char in, char out)
 {
     tm("Member translate(char, char)...");
-    size = strlen(ptr);
+    size = getLen(ptr);
     char * p;
     for ( p = ptr; *p != '\0'; p++ ) if ( *p == in )  *p = out;
     ptr = p - size;
@@ -1176,7 +1239,7 @@ int GString::isDigits()
 
 int GString::isSomewhatPrintable(int chr2Oem)
 {
-    unsigned long i = 0;
+    signed long i = 0;
     const unsigned char * bytes= (unsigned char *)ptr;
     int rc = 0;
 
@@ -1191,7 +1254,7 @@ int GString::isSomewhatPrintable(int chr2Oem)
     if( chr2Oem )
     {
         CharToOem(ptr, ptr);
-        size = strlen(ptr);
+        size = getLen(ptr);
         bytes = new char[size+1];
         memcpy(bytes, ptr, size);
         bytes[size] = 0;
@@ -1295,7 +1358,7 @@ bool GString::isProbablyUtf8()
 
 int GString::isUTF8()
 {
-    unsigned long i = 0;
+    signed long i = 0;
     int continBytes = 0;
     const unsigned char * bytes = (unsigned char *)ptr;
     //    printf("::isUTF8, ptr: %s\n", ptr);
@@ -1324,13 +1387,15 @@ int GString::isUTF8()
     }
     return 1;
 }
-
+/*
 GString GString::upperOrLowerCase(int mode)
 {
     setlocale(LC_ALL, "");
     int i = 0;
     wchar_t c;
-    size_t cSize = mbstowcs(NULL, ptr, 0)+1;
+    size_t cSize = mbstowcs(NULL, ptr, 0);
+    if( cSize == (size_t)-1 ) return *this;
+    cSize += 1;
 
     wchar_t* wc = new wchar_t[cSize];
     mbstowcs( wc, ptr, cSize );
@@ -1343,7 +1408,7 @@ GString GString::upperOrLowerCase(int mode)
     }
 
 
-    size = strlen(ptr);
+    size = getLen(ptr);
     delete [] ptr;
 
     ptr = new char[size+1];
@@ -1365,15 +1430,15 @@ GString GString::wideLowerCase()
 {
     return upperOrLowerCase(0);
 }
-
+*/
 GString GString::firstCharToUpper()
 {
     tm("Member firstCharToUpper()...");
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( 0 == size ) return *this;
     char * p, *s;
     s = ptr;
-    unsigned long i;
+    signed long i;
     for ( p = ptr, i = 0; *p != '\0' && i < size; p++, i++ )
     {
          i == 0 ? *p = toupper( *p ) : *p = tolower( *p );
@@ -1387,11 +1452,11 @@ GString GString::upperCase()
 {
     tm("Member upperCase()...");
 
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( 0 == size ) return *this;
     char * p, *s;
     s = ptr;
-    unsigned long i;
+    signed long i;
     for ( p = ptr, i = 0; *p != '\0' && i < size; p++, i++ ) *p = toupper( *p );
     ptr = s;
     tm("Member upperCase()...Done.");
@@ -1400,7 +1465,7 @@ GString GString::upperCase()
 GString GString::lowerCase()
 {
     tm("Member lowerCase()...");
-    size = strlen(ptr);
+    size = getLen(ptr);
     if( 0 == size ) return *this;
     char * p;
     for ( p = ptr; *p != '\0'; p++ ) *p = tolower( *p );
@@ -1412,8 +1477,8 @@ GString GString::reverse()
 {
     tm("Member reverse()...");
     //   strrev(ptr);
-    unsigned long i, size;
-    size = strlen(ptr);
+    signed long i, size;
+    size = getLen(ptr);
     if( 0 == size ) return *this;
 
     char * tmp = new char[size+1];
@@ -1429,20 +1494,20 @@ GString GString::reverse()
 }
 GString GString::replaceAt(signed long pos, char in)
 {
-    if( pos < 0 || pos > (signed)strlen(ptr) ) return *this;
+    if( pos < 0 || pos > (signed)getLen(ptr) ) return *this;
     if( pos == 0 ) pos = 1;
-    size = strlen(ptr);
+    size = getLen(ptr);
     memset( ptr+pos-1, in, 1 );
     ptr[size] = 0;
     return *this;
 }
 GString GString::replaceAt(signed long pos, char* in)
 {
-    if( pos < 0 || pos > (signed)strlen(ptr) ) return *this;
+    if( pos < 0 || pos > (signed)getLen(ptr) ) return *this;
     if( pos == 0 ) pos = 1;
     signed long size;
-    size = strlen(ptr);
-    memcpy( ptr+pos-1, in, strlen(in) );
+    size = getLen(ptr);
+    memcpy( ptr+pos-1, in, getLen(in) );
     ptr[size] = 0;
     return *this;
 }
@@ -1453,17 +1518,17 @@ GString GString::replaceAt(signed long pos, GString in)
 int GString::asBinary(unsigned char** buf)
 {
     tm("::asBinary start");
-    size = strlen(ptr);
+    size = getLen(ptr);
     char * start = ptr;
     if( size % 2 ) return 0;
 
     *buf = new unsigned char[size/2+1];
     //(*buf)[size/2+1] = 0;
     short unsigned int ch;
-    for(unsigned long i = 0 ; i < size; ++i )
+    for(signed long i = 0 ; i < size/2; ++i )
     {
         //printf("asBinary buf loopStart: %i\n", i);
-        sscanf(ptr, "%2hx", &ch );
+        ch = gs_hexbyte(ptr);
         //printf("asBinary buf loop: %i (1)\n", i);
         ptr += 2;
         //printf("asBinary buf loop: %i (2)\n", i);
@@ -1480,14 +1545,14 @@ int GString::asBinary(unsigned char** buf)
 unsigned char* GString::asBinary()
 {
     tm("::asBinary start");
-    size = strlen(ptr);
+    size = getLen(ptr);
     char * start = ptr;
 
     unsigned char *buf = new unsigned char[size/2+1];
     short unsigned int ch;
-    for(unsigned i = 0 ; i < size; ++i )
+    for(signed i = 0 ; i < size/2; ++i )
     {
-        sscanf(ptr, "%2hx", &ch );
+        ch = gs_hexbyte(ptr);
         ptr += 2;
         buf[i] = ch;
     }
@@ -1505,32 +1570,30 @@ unsigned char* GString::asBinary()
 int GString::catBuf(char* in)
 {
     //printf("CatBuf start, ptr: %s, in: %s\n", ptr, in);
-    size = strlen(ptr);
+    size = getLen(ptr);
 #ifdef MAKE_SEC
     if( size != 0 && size + 1 <= 0 ) {printf("ALERT\n"); size = MAX_GSTR_LNG;}
 #endif
 
     char * org = new char[size+1];
 #ifdef MAKE_SEC
-    strncpy(org, ptr, size);
-    org[size] = 0;
+    gs_strcpy(org, size+1, ptr);
     //printf("Org: %s\n", org);
     if( ptr != 0 ) delete [] ptr;
-    size += strlen(in);
+    size += getLen(in);
     if( size != 0 && size + 1 <= 0 ) {printf("ALERT\n"); size = MAX_GSTR_LNG;}
     ptr = new char[size+1];
-    strncpy(ptr, org, strlen(org));
-    ptr[strlen(org)] = 0;
+    gs_strcpy(ptr, size+1, org);
     //printf("ptr1: %s\n", ptr);
-    strncat( ptr, in, size - strlen(ptr));
+    gs_strcat( ptr, size+1, in);
     //printf("ptr2: %s\n", ptr);
 #else
-    strcpy(org, ptr);
+    gs_strcpy(org, size+1, ptr);
     if( ptr != 0 ) delete [] ptr;
-    size += strlen(in)+1;
+    size += getLen(in)+1;
     ptr = new char[size];
-    strcpy(ptr, org);
-    strcat( ptr, in);
+    gs_strcpy(ptr, size, org);
+    gs_strcat( ptr, size, in);
 #endif
     delete [] org;
     //printf("CatBuf End\n");
@@ -1540,7 +1603,7 @@ int GString::catBuf(char* in)
 
 int GString::fillBuf(char* in)
 {
-    size = strlen(in);
+    size = getLen(in);
     //printf("fillBuf, in: %s, lng: %i\n", in, size);
 
 #ifdef MAKE_SEC
@@ -1549,11 +1612,9 @@ int GString::fillBuf(char* in)
 
     ptr = new char[size+1];
 #ifdef MAKE_SEC
-    strncpy(ptr, in, size);
-    ptr[size] = 0;
+    gs_strcpy(ptr, size+1, in);
 #else
-    strcpy(ptr, in);
-    ptr[size] = 0;
+    gs_strcpy(ptr, size+1, in);
 #endif
     return 0;
 }
@@ -1569,31 +1630,29 @@ int GString::fillBuf(char* in, signed long lng)
 
     ptr = new char[size+1];
 #ifdef MAKE_SEC
-    strncpy(ptr, in, size);
-    ptr[size] = 0;
+    gs_strcpy(ptr, size+1, in);
 #else
-    strcpy(ptr, in);
-    ptr[size] = 0;
+    gs_strcpy(ptr, size+1, in);
 #endif
     return 0;
     //printf("fillBuf2, out: %s, lng: %i\n", ptr, size);
 }
 GString GString::addBuf(char* in)
 {
-    size = strlen(in) + strlen(ptr);
+    size = getLen(in) + getLen(ptr);
 #ifdef MAKE_SEC
     if( size != 0 && size + 1 <= 0 ) {printf("ALERT\n"); size = MAX_GSTR_LNG;}
     char* out = new char[size + 1];
     //memset(out, 0, size);
-    strcpy( out, ptr );
-    //out[strlen(ptr)] = 0;
-    strncat( out, in, size - strlen(ptr) );
+    gs_strcpy( out, size+1, ptr );
+    //out[getLen(ptr)] = 0;
+    gs_strcat( out, size+1, in );
     GString ret = out;
     delete [] out;
 #else
-    char* out = new char[strlen(in) + strlen(ptr) + 1];
-    strcpy(out, ptr);
-    strcat(out, in);
+    char* out = new char[getLen(in) + getLen(ptr) + 1];
+    gs_strcpy(out, getLen(in) + getLen(ptr) + 1, ptr);
+    gs_strcat(out, getLen(in) + getLen(ptr) + 1, in);
     GString ret = out;
     delete [] out;
 #endif
@@ -1639,7 +1698,7 @@ GSeq <GString> GString::split(GString token)
     while(tmp.occurrencesOf(token))
     {
         pos = tmp.indexOf(token);
-        if( pos == 0 ) break;        
+        if( pos == 0 ) break;
         aSeq.add(tmp.subString(1, pos-1));
         tmp = tmp.remove(1, pos+token.length()-1);
     }
@@ -1649,27 +1708,27 @@ GSeq <GString> GString::split(GString token)
 
 GString GString::makePretty()
 {
-    unsigned long i, size;
-    size = strlen(ptr);
+    signed long i, size;
+    size = getLen(ptr);
     if( 0 == size ) return *this;
 
     char * tmp = new char[size+1];
-	int j = 0;
+    int j = 0;
     for( i = 0; i < size; ++ i )
     {
-		if( (ptr[i] >= 'A' && ptr[i] <= 'Z' ) || (ptr[i] >= 'a' && ptr[i] <= 'z' ) || (ptr[i] >= '0' && ptr[i] <= '9' ) || ptr[i] == 10 || ptr[i] == 13 || ptr[i] == ' ')
-		//if( (ptr[i] >= 32 || ptr[i] == 10 || ptr[i] == 13 ) && ptr[i] < 128 ) 
-		{
-			printf("Adding: %c, as int: %i\n",ptr[i], (int) ptr[i]); 
-			tmp[j] =  ptr[i];
-			j++;
-		}
+        if( (ptr[i] >= 'A' && ptr[i] <= 'Z' ) || (ptr[i] >= 'a' && ptr[i] <= 'z' ) || (ptr[i] >= '0' && ptr[i] <= '9' ) || ptr[i] == 10 || ptr[i] == 13 || ptr[i] == ' ')
+        //if( (ptr[i] >= 32 || ptr[i] == 10 || ptr[i] == 13 ) && ptr[i] < 128 )
+        {
+            printf("Adding: %c, as int: %i\n",ptr[i], (int) ptr[i]);
+            tmp[j] =  ptr[i];
+            j++;
+        }
     }
     memcpy(ptr, tmp, j);
     ptr[j] = 0;
     delete []tmp;
     tm("Member reverse()...Done.");
-    return *this;	
+    return *this;
 }
 
 //GSeq <GString> GString::split(GString tokenList)
@@ -1721,7 +1780,7 @@ GString GString::toBase64()
 GString GString::fromBase64()
 {
     return base64_decode(ptr);
-
+    /*
     int len = this->length();
     if (len == 0) return "";
 
@@ -1752,6 +1811,7 @@ GString GString::fromBase64()
         }
     }
     return result;
+    */
 }
 
 
@@ -1798,7 +1858,7 @@ void GString::GStrList::add(GString in){
 GString GString::translate(char in, char out)
 {
    tm("Member translate(char, char)...");
-   size = strlen(ptr);
+   size = getLen(ptr);
    char * tmp = new char[size+1];
 
    long i;
@@ -1825,13 +1885,13 @@ GString GString::upperCase()
 
 // very nice....
    char * p;
-   for( p = ptr; p < ptr + strlen(ptr); ++p )
+   for( p = ptr; p < ptr + getLen(ptr); ++p )
    {result
       tmp[p] = toupper( *p );
    }
 //END
    unsigned long i;
-   for( i = 0; i < strlen(ptr); ++ i )
+   for( i = 0; i < getLen(ptr); ++ i )
    {
       ptr[i] = toupper( ptr[i] );
    }
@@ -1843,7 +1903,7 @@ GString GString::lowerCase()
    tm("Member lowerCase()...");
 //   strlwr(ptr);
    unsigned long i;
-   for( i = 0; i < strlen(ptr); ++ i )
+   for( i = 0; i < getLen(ptr); ++ i )
    {
       ptr[i] = tolower( ptr[i] );
    }
@@ -1904,10 +1964,10 @@ std::string GString::base64_encode(unsigned char const* bytes_to_encode, unsigne
 
 std::string GString::base64_decode(std::string const& encoded_string)
 {
-    int in_len = encoded_string.size();
-    int i = 0;
-    int j = 0;
-    int in_ = 0;
+    size_t in_len = encoded_string.size();
+    size_t i = 0;
+    size_t j = 0;
+    size_t in_ = 0;
     unsigned char char_array_4[4], char_array_3[3];
     std::string ret;
 
@@ -1915,7 +1975,7 @@ std::string GString::base64_decode(std::string const& encoded_string)
         char_array_4[i++] = encoded_string[in_]; in_++;
         if (i ==4) {
             for (i = 0; i <4; i++)
-                char_array_4[i] = base64_chars.find(char_array_4[i]);
+                char_array_4[i] = (unsigned char) base64_chars.find(char_array_4[i]);
 
             char_array_3[0] = ( char_array_4[0] << 2       ) + ((char_array_4[1] & 0x30) >> 4);
             char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
@@ -1929,7 +1989,7 @@ std::string GString::base64_decode(std::string const& encoded_string)
 
     if (i) {
         for (j = 0; j < i; j++)
-            char_array_4[j] = base64_chars.find(char_array_4[j]);
+            char_array_4[j] = (unsigned char) base64_chars.find(char_array_4[j]);
 
         char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
         char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);

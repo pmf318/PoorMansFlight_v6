@@ -7,6 +7,7 @@
 #
 ###########################################################
 
+DEFINES += UTF8_IN_GUI
 
 trg = $$target
 dbName = $$db
@@ -73,8 +74,8 @@ contains(trg, "all"){
         message("--------------------------")
         message("OK: target is DB2 and SqlServer")
         SUBDIRS += ./glengine/sql/odbcdsql
-        SUBDIRS += ./glengine/sql/db2dsql
         SUBDIRS += ./glengine/sql/db2dapi
+        SUBDIRS += ./glengine/sql/db2dsql
         SUBDIRS += ./glengine/sql/db2dcli
 	##### Experimental: ######
         SUBDIRS += ./glengine/sql/mariadb

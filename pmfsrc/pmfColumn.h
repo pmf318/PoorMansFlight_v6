@@ -34,7 +34,7 @@ public:
 
     const GString colName(){return _colName;}
     const GString quotedName();
-    const int     colType() {return _colType; }
+    int     colType() {return _colType; }
     const GString colTypeName() {return _colTypeName;}
     const GString colLength() {return _length;}
     const GString scale() {return _scale;}

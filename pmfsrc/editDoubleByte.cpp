@@ -159,7 +159,7 @@ int EditDoubleByte::loadGraphicData()
 
 int EditDoubleByte::loadFromFile()
 {
-    int outSize;
+    long outSize;
     if( m_pItem->text() == "NULL") return 0;
     GString path = Helper::tempPath();
     GString fileName = path + "PMF6_LOB.TMP";

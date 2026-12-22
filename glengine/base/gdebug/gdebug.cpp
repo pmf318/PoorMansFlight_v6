@@ -15,7 +15,8 @@
 
 
 #include "gsocket.hpp"
-#   include "gstuff.hpp"
+#include "gstuff.hpp"
+#include "gfile.hpp"
 #include "debugObserver.hpp"
 
 
@@ -84,7 +85,7 @@ void GDebug::staticWriteDebug(GString fileName, GString msg)
 
     if( fileName.length() )
     {
-        if( fOut == NULL ) fOut = fopen(fileName, "a");
+        if( fOut == NULL ) fOut = GFile::gFopen(fileName, "a");
         if( fOut != NULL)
         {
             fputs( msg+"\n", fOut );

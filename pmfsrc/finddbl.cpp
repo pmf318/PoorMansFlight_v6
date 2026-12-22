@@ -131,7 +131,7 @@ void Finddbl::okClicked()
 	if( deleteRB->isChecked() )
 	{
         GString text =  "You selected to delete identical Rows.\nBackup your table(s) FIRST!\n\nContinue?" ;
-        if( QMessageBox::warning(this, "CAUTION", text, "Yes", "No", 0, 1) != 0 ) return;
+        if( QMessageBox::warning(this, "CAUTION", text, QMessageBox::Yes, QMessageBox::No) != QMessageBox::Yes )  return;
 	}
     checkTables(pLB);
  

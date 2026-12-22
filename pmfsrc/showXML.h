@@ -111,7 +111,6 @@ private:
    QAction * m_qaShowXPath;
    QAction * m_qaShowAttrSql;
    QMenu actionsMenu;
-   long m_iItemAddr;
    
 };
 

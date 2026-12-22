@@ -1,6 +1,6 @@
 //
 //  This file is part of PMF (Poor Man's Flight), see README.PMF for details
-//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt 
+//  Author: Gregor Leipelt (gregor@leipelt.de)  (C) G. Leipelt
 //
 
 #ifndef _GSTRING_
@@ -81,7 +81,7 @@
 #endif
 #define GSTR_AS_HEX 1
 #define MAX_GSTR_LNG 2100000000
-static unsigned long _ulGStringInstanceCount = 0;
+
 static int _iGStringDebug = 0;
 //static int _iUseEncoding = 0;
 
@@ -112,7 +112,7 @@ class GString
 
 private:
     char* ptr;
-    unsigned long  size;
+    signed long  size;
     //int8 size;
     void tm(const char * message);
     int fillBuf(char* in);
@@ -125,11 +125,18 @@ private:
     void hexToBin( const char* chrs, signed long max);
     void fromInt( const char* chrs, signed long max);
     void fromDBCS( const char* chrs, signed long max);
-    GString upperOrLowerCase(int mode);
+    //GString upperOrLowerCase(int mode);
     int minIndexOfAny(GString tokenList);
     std::string base64_encode(unsigned char const* bytes_to_encode, unsigned int in_len);
     bool is_base64(unsigned char c);
     std::string base64_decode(std::string const& encoded_string);
+    signed long getLen(const char* s);
+    signed long getLen(char* s);
+    static void gs_memcpy(void* dest, size_t destSize, const void* src, size_t count);
+    static void gs_strcpy(char* dest, size_t destSize, const char* src);
+    static void gs_strcat(char* dest, size_t destSize, const char* src);
+    static int gs_sprintf(char* dest, size_t destSize, const char* fmt, ...);
+
 
 
 public:
@@ -245,8 +252,9 @@ public:
         else if( cvrt == UTF8 ) bytes = s.toUtf8();
 #else
         //bytes = s.toAscii();
+        (void) cvrt;
         bytes = s.toLocal8Bit();
-#endif        
+#endif
         createFromQBytes(&bytes);
 
         /*
@@ -333,7 +341,7 @@ static GString AsUtf8( QString s)
         //printf("op char const\n");
         return ptr[0];}
 
-    VCExport  char&  operator [] (unsigned long pos);
+    VCExport  char&  operator [] (signed long pos);
     VCExport  char&  operator [] (int pos);
 
 
@@ -397,21 +405,21 @@ static GString AsUtf8( QString s)
     VCExport  double asDouble();
     VCExport  int64_t asLongLong();
 
-    VCExport  unsigned long length() const;
-    VCExport  signed long indexOf(const GString x, unsigned long startPos = 0);
-    VCExport  signed long indexOf(const char aChar, unsigned long startPos = 0);
-    VCExport  signed long indexOf(const char* aString, unsigned long startPos = 0);
+    VCExport  signed long length() const;
+    VCExport  signed long indexOf(const GString x, signed long startPos = 0);
+    VCExport  signed long indexOf(const char aChar, signed long startPos = 0);
+    VCExport  signed long indexOf(const char* aString, signed long startPos = 0);
 
-    VCExport  GString leftJustify(unsigned long count, char padChar = ' ');
-    VCExport  GString rightJustify(unsigned long count, char padChar = ' ');
+    VCExport  GString leftJustify(signed long count, char padChar = ' ');
+    VCExport  GString rightJustify(signed long count, char padChar = ' ');
     VCExport  GString translate(char in, char out);
     VCExport  GString translate(GString in, GString out);
 
-    VCExport  unsigned long lastIndexOf(const char aChar);
-    VCExport  unsigned long lastIndexOf(const char * aStr);
-    VCExport  unsigned long lastIndexOf(GString ipstr);
+    VCExport  signed long lastIndexOf(const char aChar);
+    VCExport  signed long lastIndexOf(const char * aStr);
+    VCExport  signed long lastIndexOf(GString ipstr);
 
-    VCExport  GString & remove(unsigned long startPos, signed long count);
+    VCExport  GString & remove(signed long startPos, signed long count);
     VCExport  GString & removeAll(char aChar);
     VCExport  GString & removeButOne(char aChar = ' ');
     VCExport  GString change(GString oldStr, GString newStr);
@@ -434,15 +442,15 @@ static GString AsUtf8( QString s)
     VCExport  GString insert(GString str, signed long index = 0 );
     //  VCExport  GString insert(char* str, signed long index = 0 );
     //  VCExport  GString insert(char c, signed long index = 0 );
-    VCExport  unsigned long occurrencesOf(char aChar);
-    VCExport  unsigned long occurrencesOf(const char* str);
-    VCExport  unsigned long occurrencesOf(GString ipstr);
+    VCExport  signed long occurrencesOf(char aChar);
+    VCExport  signed long occurrencesOf(const char* str);
+    VCExport  signed long occurrencesOf(GString ipstr);
     VCExport  GString upperCase();
     VCExport  GString firstCharToUpper();
 
-    VCExport  GString wideUpperCase();
+    //VCExport  GString wideUpperCase();
     VCExport  GString lowerCase();
-    VCExport  GString wideLowerCase();
+    //VCExport  GString wideLowerCase();
     VCExport  GString reverse();
     VCExport  GString replaceAt(signed long pos, char in);
     VCExport  GString replaceAt(signed long pos, char* in);
@@ -457,7 +465,9 @@ static GString AsUtf8( QString s)
     VCExport GString fromBase64();
     VCExport GString makePretty();
 
-
+    VCExport static void GStrncpy(char* dest, const char* src, size_t destSize);
+    VCExport static void GStrcpy(char* dest, const char* src);
+    VCExport static int GSprintf(char* dest, const char* fmt, ...);
 
 };
 #endif

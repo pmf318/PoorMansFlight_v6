@@ -50,20 +50,20 @@ GFile::GFile(GString fName, int action, GDebug * pGDeb)
    switch(action)
    {
       case GF_NOCREATE:
-        f = fopen(fileName, "r+");
+        f = gFopen(fileName, "r+");
         break;
      case GF_OVERWRITE:
-        f = fopen(fileName, "w+");
+        f = gFopen(fileName, "w+");
         break;
      case GF_APPENDCREATE:
-        f = fopen(fileName, "a+");
+        f = gFopen(fileName, "a+");
         break;
      case GF_READONLY:
-        f = fopen(fileName, "r");
+        f = gFopen(fileName, "r");
         break;
 	
      default:
-        f = fopen(fileName, "r+");
+        f = gFopen(fileName, "r+");
         break;
    }
    tm("Default Constructor, checking success...");
@@ -71,7 +71,7 @@ GFile::GFile(GString fName, int action, GDebug * pGDeb)
    init = 1;
    fclose(f);
    tm("Default Constructor, filling seq...");
-   fillSeq(fName);
+   fillSeq();
    tm("Default Constructor, done.");
 }
 
@@ -80,27 +80,43 @@ GFile::~GFile()
     m_seqLines.removeAll();
 }
 
+FILE *GFile::gFopen(GString fileName, GString mode)
+{
+	FILE *f;
+#ifdef MAKE_VC
+	 errno_t err;
+	 if ((err = fopen_s(&f, fileName, mode)) != 0) 
+	 {
+		 return NULL;
+	 }
+#else	
+	f = fopen(fileName, mode);
+#endif
+	return f;
+}
+	
+
 int GFile::readFile(GString fName)
 {
    m_seqLines.removeAll();
    fileName = fName;
-   FILE *f = fopen(fileName, "r+");
+   FILE *f = gFopen(fileName, "r+");
    init = 0;
    if( !f  ) return 1;
    init = 1;
    fclose(f);
    tm("GFile::readFile, filling seq...");
-   fillSeq(fName);
+   fillSeq();
    tm("GFile::readFile, filling seq...done");
    return 0;
 }
 
-int GFile::fillSeq(GString fName)
+int GFile::fillSeq()
 {
 #ifdef MAKE_VC
     tm("WIN: FillSeq start");
-	tm("WIN: FillSeq from file "+fName);
-	ifstream inFile(fName);
+    tm("WIN: FillSeq from file "+fileName);
+    ifstream inFile(fileName);
 	string line;
 	while (getline(inFile, line))
 	{
@@ -110,7 +126,7 @@ int GFile::fillSeq(GString fName)
 	tm("WIN: FillSeq done, lines: "+GString(m_seqLines.numberOfElements()));
 #else
 	FILE *f;
-	f = fopen(fileName, "r");
+	f = gFopen(fileName, "r");
     fseek( f, 0, SEEK_SET );
     char * line = NULL;
     size_t len = 0;
@@ -185,16 +201,16 @@ int GFile::setFileName(GString fName, int action)
    switch(action)
    {
       case 1:
-        if( !(f = fopen(fileName, "r+")) ) init = 1;
+        if( !(f = gFopen(fileName, "r+")) ) init = 1;
         break;
      case 2:
-        if( !(f = fopen(fileName, "w+")) ) init = 1;
+        if( !(f = gFopen(fileName, "w+")) ) init = 1;
         break;
      case 3:
-        if( !(f = fopen(fileName, "a+"))  ) init = 1;
+        if( !(f = gFopen(fileName, "a+"))  ) init = 1;
         break;
      default:
-        if( !(f = fopen(fileName, "r+"))  ) init = 1;
+        if( !(f = gFopen(fileName, "r+"))  ) init = 1;
         break;
    }
    if( init ) fclose(f);
@@ -215,7 +231,7 @@ GString GFile::getKey(GString key, GString sep, GString rem)
       return "";
    }
    FILE * f;
-   if( !(f = fopen(fileName, "r")) )
+   if( !(f = gFopen(fileName, "r")) )
    {
       tm("getKey: Could not open File.");
       return "";
@@ -268,10 +284,10 @@ int GFile::writeLine(GString  line)
 {
     if( !init ) return 0;
     FILE * f;
-    fpos_t pos;
-    if( !(f = fopen(fileName, "a+")) ) return 1;
-    fprintf(f, line+"\n");
+    if( !(f = gFopen(fileName, "a+")) ) return 1;
+    fprintf(f, "%s\n", (char*) line);
     fclose(f);
+    return 0;
 }
 
 int GFile::writeToNewLine(GString  line)
@@ -282,7 +298,7 @@ int GFile::writeToNewLine(GString  line)
    if( !init ) return 0;
    FILE * f;
    fpos_t pos;
-   if( !(f = fopen(fileName, "ab")) ) return 1;
+   if( !(f = gFopen(fileName, "ab")) ) return 1;
 //   fseek(f, 0L, SEEK_END);
 //   fputs("\n", f);
    fputs( line, f );
@@ -319,7 +335,7 @@ int GFile::replaceLine(GString key, GString  line, GString sep, GString rem, int
    GSeq <GString> fSeq;
 
    FILE * f;
-   if( !(f = fopen(fileName, "r+")) ) return 1;
+   if( !(f = gFopen(fileName, "r+")) ) return 1;
    char in[1024];
    GString ln, temp;
    fseek( f, 0, SEEK_SET );
@@ -349,7 +365,7 @@ int GFile::replaceLine(GString key, GString  line, GString sep, GString rem, int
    fclose(f);
 
    if( !found && add) fSeq.add(line);
-   if( !(f = fopen(fileName, "w")) ) return 1;
+   if( !(f = gFopen(fileName, "w")) ) return 1;
    tm("replaceLine: writing file...");
    for( i=1; i <= fSeq.numberOfElements(); ++ i)
    {
@@ -371,7 +387,7 @@ GString GFile::getLine(int index)
 int GFile::addLineForOS(GString line)
 {
     FILE * f;
-    if( !(f = fopen(fileName, "a+b")) ) return 1;
+    if( !(f = gFopen(fileName, "a+b")) ) return 1;
     fputs(line, f);
 #ifdef MAKE_VC
     fputc(13, f);
@@ -386,7 +402,7 @@ int GFile::addLineForOS(GString line)
 int GFile::addLine(GString line)
 {
     FILE * f;
-    if( !(f = fopen(fileName, "a+b")) ) return 1;
+    if( !(f = gFopen(fileName, "a+b")) ) return 1;
     fputs(line+"\n", f);
     fclose(f);
 	return 0;
@@ -395,7 +411,7 @@ int GFile::seqToFile(GSeq<GString> *aSeq, GString mode)
 {
     if( !init ) return 1;
     FILE * f;
-    if( !(f = fopen(fileName, mode)) ) return 2;
+    if( !(f = gFopen(fileName, mode)) ) return 2;
 
     for( unsigned long i = 1; i <= aSeq->numberOfElements(); ++i )
     {
@@ -408,7 +424,7 @@ int GFile::seqToFile(GSeq<GString> *aSeq, GString mode)
 
 int GFile::removeAt(int pos)
 {
-    if ( pos < 1 || pos > m_seqLines.numberOfElements() ) return 1;
+    if ( pos < 1 || pos > (int)m_seqLines.numberOfElements() ) return 1;
     m_seqLines.removeAt(pos);
     seqToFile(&m_seqLines, "w+");
     return 0;
@@ -416,7 +432,7 @@ int GFile::removeAt(int pos)
 }
 int GFile::replaceAt(int pos, GString line)
 {
-    if ( pos < 1 || pos > m_seqLines.numberOfElements() ) return 1;
+    if ( pos < 1 || pos > (int)m_seqLines.numberOfElements() ) return 1;
     line = line.stripTrailing('\n') + "\n";
     m_seqLines.replaceAt(pos, line);
     seqToFile(&m_seqLines, "w+");
@@ -440,12 +456,11 @@ int GFile::lines()
 int GFile::fileExists(GString fName)
 {
    FILE *f;
-   f = fopen(fName, "r");
+   f = gFopen(fName, "r");
    if( !f ) return 0;
    else fclose(f);
    return 1;
 }
-
 
 void GFile::tm(GString message)
 {

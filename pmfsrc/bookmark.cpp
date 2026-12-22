@@ -94,7 +94,7 @@ int BookmarkSeq::addBookmark(GString name, GString table, GString sqlCmd)
     pBm->Table = table;
     pBm->SqlCmd = sqlCmd;
 
-    for(int i = 1; i <= m_seqBookmark.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_seqBookmark.numberOfElements(); ++i )
     {
         if( m_seqBookmark.elementAtPosition(i)->Name == name )
         {
@@ -108,7 +108,7 @@ int BookmarkSeq::addBookmark(GString name, GString table, GString sqlCmd)
 
 int BookmarkSeq::removeBookmark(GString name)
 {
-    for(int i = 1; i <= m_seqBookmark.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_seqBookmark.numberOfElements(); ++i )
     {
         if( m_seqBookmark.elementAtPosition(i)->Name == name )
         {

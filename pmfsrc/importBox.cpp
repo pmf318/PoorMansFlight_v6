@@ -97,7 +97,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     delRB = new QRadioButton("DEL Format", this);
     wsfRB = new QRadioButton("WSF Format", this);
     csvRB = new QRadioButton("CSV Format", this);
-    psqlRB = new QRadioButton("PGSQL Import", this);
+    psqlRB = new QRadioButton("Compressed Data", this);
     formGroup->addButton(ixfRB);
     formGroup->addButton(delRB);
     formGroup->addButton(wsfRB);
@@ -197,7 +197,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
 
     if( m_pDSQL->getDBType() == POSTGRES )
     {
-        GString info = "CSV: Import a csv file, see 'Options' for details\nPGSQL: Import base64 file(s). Select file(s) '*.B64' only, not '*.B64_PMF_nnn'";
+        GString info = "CSV: Import a csv file, see 'Options' for details\nCompressed Data: Import file(s) exported by PMF";
         QLabel * infTxt = new QLabel(info);
         impLayout->addWidget(infTxt);
     }
@@ -224,6 +224,7 @@ ImportBox::ImportBox(DSQLPlugin* pDSQL, QWidget *parent, GString currentSchema, 
     grid->addWidget(resetGenGroupBox, 5, 0, 1, 4);
 
     //left
+
     grid->addWidget(new QLabel("(Right-click buttons for help)"), 6, 0);
     grid->addWidget(insRB, 7, 0);
     grid->addWidget(replRB, 8, 0);
@@ -478,6 +479,8 @@ void ImportBox::callImport(GString fullPath)
 	deb("callImport", "resetting generated, got err: "+GString(rc));
     if( rc ) return;
 	deb("callImport", "resetting generated ok, calling import actual...");
+
+
     if( (m_pDSQL->getDBType() == POSTGRES && csvRB->isChecked()) || (m_pDSQL->getDBType() == DB2 && csvRB->isChecked()) )
     {
         //Import CSV		
@@ -485,7 +488,8 @@ void ImportBox::callImport(GString fullPath)
     }
     else if( m_pDSQL->getDBType() == POSTGRES && psqlRB->isChecked() )
     {
-        startCsvImport(IMP_FILE_PSQL_OWN);
+        if( importTypeFromFile(fullPath) == IMP_FILE_PSQL_ZIP ) readFromCompressedSource(fullPath);
+        else startCsvImport(IMP_FILE_PSQL_OWN);
     }
     else
     {
@@ -643,7 +647,7 @@ void ImportBox::OKClicked()
     }
     else
     {
-        for(int i = 1; i <= m_impFileSeq.numberOfElements(); ++i)
+        for(int i = 1; i <= (int)m_impFileSeq.numberOfElements(); ++i)
         {
             GString file = m_impFileSeq.elementAtPosition(i);
             setComboBoxesFromFile(file);
@@ -721,7 +725,6 @@ void ImportBox::startMariadbImport()
 
 void ImportBox::startCsvImport(IMPORT_TYPE impType)
 {
-
     deb("startPGSQLImport2", "start");
     GString tableName = getTargetTable();
     //tableName = GStuff::decorateTabName(tableNameLE->text());
@@ -841,7 +844,12 @@ void ImportBox::startCsvImport(IMPORT_TYPE impType)
         {
 
             if( impType == IMP_FILE_CSV ) cmd = createPgsqlCsvInsertCmd(path, &pmfTable, line, delim, byteaAsFile, xmlAsFile, textAsFile);
-            else if( impType == IMP_FILE_PSQL_OWN ) cmd = createPgsqlOwnInsertCmd(&pmfTable, line, path);
+            else if( impType == IMP_FILE_PSQL_OWN )
+            {
+                GFile inFile(line, GF_NOCREATE, m_pGDeb);
+                GString data = inFile.getLine(1);
+                cmd = createPgsqlOwnInsertCmd(&pmfTable, data);
+            }
             printf("CMS: %s\n", (char*) cmd);
         }
         else cmd = createDb2CsvInsertCmd(&pmfTable, line, delim, byteaAsFile, xmlAsFile);        
@@ -1052,6 +1060,8 @@ void ImportBox::startPsqlOwnImport(IMPORT_TYPE impType)
 //Unused but nicely threaded
 void ImportBox::startPGSQLImport()
 {
+
+
 	
 	deb("startPGSQLImport", "start");
     GString tableName = getTargetTable();
@@ -1101,11 +1111,9 @@ void ImportBox::startPGSQLImport()
         return;
     }
 
-    GString cmd, err;
+    GString err;
 	deb("startPGSQLImport", "start read...");
     line = f.initLineCrs();
-    int count = 0;
-    int fullCount = 0;
     if( header )
     {
         if( f.lines() == 1 )
@@ -1302,9 +1310,9 @@ GString ImportBox::createDb2CsvInsertCmd(PmfTable * pmfTable, GString line, GStr
     cmd = cmd.stripTrailing(",") + ") VALUES (";
     GSeq <GString> elmts = line.split(delim);
 
-    if( pmfTable->columnCount() != elmts.numberOfElements()) return ERR_COL_NUMBER;
+    if( pmfTable->columnCount() != (int)elmts.numberOfElements()) return ERR_COL_NUMBER;
 
-    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)elmts.numberOfElements(); ++i )
     {
         if( pmfTable->column(i)->identity().length()  ) continue;
         PmfColumn *pCol = pmfTable->column(i);
@@ -1335,7 +1343,7 @@ int ImportBox::runCsvChecks(PmfTable * pmfTable, GString line, GString delim)
 {
     line = line.strip('\n');
     GSeq <GString> elmts = line.split(delim);
-    if( elmts.numberOfElements() != pmfTable->columnCount() )
+    if( (int)elmts.numberOfElements() != pmfTable->columnCount() )
     {
         writeLog("-- No match: Number of cols in file: "+GString(elmts.numberOfElements())+", cols in table: "+GString(pmfTable->columnCount()));
         return 1;
@@ -1364,9 +1372,9 @@ GString ImportBox::createPgsqlCsvInsertCmd(GString path, PmfTable * pmfTable, GS
     cmd = cmd.stripTrailing(",") + ") VALUES (";
     GSeq <GString> elmts = line.split(delim);
 
-    if( pmfTable->columnCount() != elmts.numberOfElements()) return ERR_COL_NUMBER;
+    if( pmfTable->columnCount() != (int)elmts.numberOfElements()) return ERR_COL_NUMBER;
 
-    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)elmts.numberOfElements(); ++i )
     {
         if( pmfTable->column(i)->identity().length()  ) continue;
         PmfColumn *pCol = pmfTable->column(i);
@@ -1391,10 +1399,148 @@ GString ImportBox::createPgsqlCsvInsertCmd(GString path, PmfTable * pmfTable, GS
     return cmd;
 }
 
+GString ImportBox::readFromCompressedSource(GString inputFile)
+{
+
+    GString tableName = getTargetTable();
+    //tableName = GStuff::decorateTabName(tableNameLE->text());
+    PmfTable pmfTable =  PmfTable(m_pDSQL, tableName);
+    if( !tableName.length() ) return "";
+
+
+    int commitCount = 1000; //m_pExpImpOptions->getFieldValue(ExpImpOptions::TYP_CSV, "CommitCount").asInt();
+
+    QProgressDialog qpd("Importing rows...", "Cancel", 0, 1, this);
+    qpd.setWindowModality(Qt::WindowModal);
+    qpd.setMinimumDuration(1);
+    qpd.show();
+    qpd.setValue(1);
+
+    GString cmd, err;
+    qpd.setWindowTitle("Uncompressing...");
+    qpd.setMinimumWidth(400);
+
+    // 1. Open and read the compressed archive file
+    QFile archiveFile(inputFile);
+    if (!archiveFile.open(QIODevice::ReadOnly))
+    {
+        qpd.close();
+        writeLog("Could not open "+inputFile+" for reading");
+        return "Could not open "+inputFile+" for reading";
+    }
+    QByteArray compressedData = archiveFile.readAll();
+    archiveFile.close();
+
+    // 2. Decompress the data using qUncompress
+    QByteArray decompressedData = qUncompress(compressedData);
+    if (decompressedData.isEmpty())
+    {
+        qpd.close();
+        writeLog("Could not uncompress "+inputFile);
+        return "Decompression failed or archive data is empty.";
+    }
+
+    // 4. Stream out the structured file payloads
+    int rowCount = 0;
+    printf("Start count\n");
+    QString fileName;
+    QByteArray fileData;
+
+    QDataStream in(&decompressedData, QIODevice::ReadOnly);
+    while (!in.atEnd())
+    {
+        in >> fileName;
+        in >> fileData;
+        rowCount++;
+    }
+    if( rowCount > 1 ) rowCount--; //First entry in file is list of compressed files
+    printf("rowcount: %i\n", rowCount);
+    qpd.setRange(0, rowCount);
+    qpd.setWindowTitle("Importing...");
+    qpd.repaint();
+
+    //Reset to start
+    in.device()->seek(0);
+    //in.setVersion(QDataStream::Qt_6_0); // Must match the version used to compress
+
+    int fullCount = 0;
+    int count = 0;
+    while (!in.atEnd())
+    {
+printf("in while....\n");
+        // Extract the file metadata and data payload sequentially
+        in >> fileName;
+        in >> fileData;
+        GString fName = QString(fileName);
+        GString fData = QString(fileData);
+        if( !fullCount )
+        {
+            fullCount++;
+            continue;
+        }
+
+        QFile outFile("/home/moi/develop/c/pmf6/debug.txt");
+        outFile.open(QIODevice::WriteOnly);
+        outFile.write(fileData);
+        outFile.close();
+
+        cmd = createPgsqlOwnInsertCmd(&pmfTable, fData);
+        printf("CMD: %s\n", (char*) cmd);
+
+
+        if( cmd == ERR_COL_NUMBER )
+        {
+            writeLog("Record #"+GString(fullCount)+" cannot be imported: Wrong number of columns");
+            m_sqlErc = 1;
+            continue;
+        }
+        err = "";
+        err = m_pDSQL->initAll(cmd);
+        if( err.length() )
+        {
+            writeLog("Record #"+GString(fullCount)+" cannot be imported: "+err);
+            m_pDSQL->initAll("ROLLBACK");
+            m_pDSQL->initAll("BEGIN");
+            m_sqlErc = 1;
+        }
+
+        fullCount++;
+        count++;
+        printf("count: %i, full: %i\n", count, fullCount);
+        if( count >= commitCount && commitCount > 0 )
+        {
+            err = m_pDSQL->initAll("COMMIT");
+            m_pDSQL->initAll("BEGIN");
+            if( m_pDSQL->sqlCode() ) writeLog("Committed "+GString(count)+" transactions, error: "+err);
+            else writeLog("Committed "+GString(count)+" transactions");
+            count = 0;
+        }
+
+        if( fullCount < 100 || !(fullCount % 10) )
+        {
+            qpd.setLabelText("Processed "+GString(fullCount)+" of "+GString(rowCount)+" records");
+            qpd.setValue(fullCount);
+        }
+        qpd.repaint();
+        if( qpd.wasCanceled() )
+        {
+            break;
+        }
+    }
+    qpd.close();
+    if( fullCount > 1 ) fullCount--; //First entry in source is file containing filenames
+    writeLog("Processed "+GString(fullCount)+" of "+GString(rowCount)+" records");
+    displayLog();
+
+    return "";
+}
 
 
 
-GString ImportBox::createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line, GString path)
+
+
+
+GString ImportBox::createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString data )
 {       
     GSeq <GString> elmts;
     GString cmd = "INSERT INTO "+pmfTable->quotedName()+" (";
@@ -1404,15 +1550,10 @@ GString ImportBox::createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line, GS
         if( pmfTable->column(i)->identity().length()  ) continue;
         cmd += colName + GString(",");
     }
-    cmd = cmd.stripTrailing(",") + ") VALUES (";
-
-
-    if( !line.length() ) return "";
-    GFile inFile(line, GF_NOCREATE, m_pGDeb);
-    GString data = inFile.getLine(1);
+    cmd = cmd.stripTrailing(",") + ") VALUES (";    
     elmts = data.split(DEF_DELIM);
-    if( pmfTable->columnCount() != elmts.numberOfElements()) return ERR_COL_NUMBER;
-    for(int i = 1; i <= elmts.numberOfElements(); ++i )
+    if( pmfTable->columnCount() != (int)elmts.numberOfElements()) return ERR_COL_NUMBER;
+    for(int i = 1; i <= (int)elmts.numberOfElements(); ++i )
     {
         if( pmfTable->column(i)->identity().length()  ) continue;
         GString tmp = elmts.elementAtPosition(i);
@@ -1482,7 +1623,7 @@ int ImportBox::loadFileIntoBuf(GString fileName, GString path, GString* data)
 #endif
 
     FILE * f;
-    f = fopen(fileName, "rb");
+    f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         char* fb;
@@ -1505,7 +1646,7 @@ int ImportBox::loadFileIntoBuf(GString fileName, GString path, GString* data)
 int ImportBox::loadFileIntoBuf(GString fileName, char* fileBuf, int *size)
 {
     FILE * f;
-    f = fopen(fileName, "rb");
+    f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         char* fb;
@@ -1861,11 +2002,10 @@ IMPORT_TYPE ImportBox::importTypeFromFile(GString file)
     setButtons();
     FILE *f;
     char *buffer;
-    int n;
     unsigned long size;
     IMPORT_TYPE type = IMP_FILE_UNKNOWN;
 
-    f = fopen(file, "rb");
+    f = GFile::gFopen(file, "rb");
     if( !f ) return type;
 
     //Get file size
@@ -1875,13 +2015,14 @@ IMPORT_TYPE ImportBox::importTypeFromFile(GString file)
     //Read max 1000 bytes from file
     if( size > 1000 ) size = 1000;
     buffer=(char *)malloc(size+1);
-    n = fread(buffer, size, sizeof(char), f);
+    fread(buffer, size, sizeof(char), f);
 
 
     if( GString(buffer, 20).occurrencesOf("IXF")) type = IMP_FILE_IXF;
     else if(GString(buffer, 20).occurrencesOf("PMF_BASE64_Export") ) type = IMP_FILE_PSQL_OWN;
     else if( GString(buffer, 8, GString::HEX) == GString("0000020004040700") ) type = IMP_FILE_WSF;
-    else if ( memchr(buffer, '\0', size) == NULL ) type = IMP_FILE_DEL;        
+    else if ( memchr(buffer, '\0', size) == NULL ) type = IMP_FILE_DEL;
+    else if ( !GString(buffer, 20).isSomewhatPrintable() ) type = IMP_FILE_PSQL_ZIP;
     fclose(f);
     free(buffer);
     return type;
@@ -1895,10 +2036,10 @@ void ImportBox::setImportTypeFromFileType(GString file)
 
     if(m_pDSQL->getDBType() == POSTGRES)
     {
-        if( importTypeFromFile(file) == IMP_FILE_PSQL_OWN )
+        if( importTypeFromFile(file) == IMP_FILE_PSQL_OWN || importTypeFromFile(file) == IMP_FILE_PSQL_ZIP)
         {
             psqlRB->setChecked(true);
-            psqlRB->setText("PMF Base64 (guessed)");
+            psqlRB->setText("Compressed Data (guessed)");
         }
         else
         {
@@ -1933,7 +2074,7 @@ int ImportBox::checkForSameImportType(GSeq<GString> *fileSeq)
     if( fileSeq->numberOfElements() > 1 )
     {
         IMPORT_TYPE type = importTypeFromFile(fileSeq->elementAtPosition(1));
-        for( int i = 2; i <= fileSeq->numberOfElements(); ++i )
+        for( int i = 2; i <= (int)fileSeq->numberOfElements(); ++i )
         {
             if( importTypeFromFile(fileSeq->elementAtPosition(1)) != type )
             {
@@ -1949,7 +2090,7 @@ int ImportBox::showMultiImport(GSeq<GString> *fileSeq)
     if( fileSeq->numberOfElements() <= 1 ) return QDialog::Accepted;
     MultiImport * foo = new MultiImport(m_pGDeb, m_pDSQL, this);
     GString fileName;
-    for( int i = 1; i <= fileSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)fileSeq->numberOfElements(); ++i )
     {
         fileName = Helper::fileNameFromPath(fileSeq->elementAtPosition(i));
         foo->createRow(fileName, schemaFromFile(fileName), tableFromFile(fileName));
@@ -1970,7 +2111,7 @@ GString ImportBox::setFilesToImport(GSeq<GString> fileSeq)
         fileNameDropZone->clearFileList();
         return "Files are not of same type (IXF, DEL, WSF)";
     }
-    for( int i = 2; i <= fileSeq.numberOfElements(); ++i )
+    for( int i = 2; i <= (int)fileSeq.numberOfElements(); ++i )
     {
         if( !canMapToTable(fileSeq.elementAtPosition(i)) )
         {
@@ -2182,7 +2323,7 @@ void ImportBox::deb(GString fnName, GString txt)
     return;
     printf("DEB:Import %s> %s\n", (char*) fnName, (char*) txt);
 	#ifdef MAKE_VC
-	flushall();
+	_flushall();
 	#endif
 	
 }

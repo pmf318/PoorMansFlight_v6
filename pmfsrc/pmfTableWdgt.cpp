@@ -73,7 +73,12 @@ void PmfTableWdgt::dropEvent(QDropEvent *event)
 {
     const QMimeData* pMimeData = event->mimeData();
     QList< QUrl > urlList = pMimeData->urls();
+
+#if QT_VERSION >= 0x060000    
+    QTableWidgetItem * pItem = itemAt(event->position().toPoint());
+#else
     QTableWidgetItem * pItem = itemAt(event->pos());
+#endif
     if( !pItem ) return;
 
     if ( !pMimeData->hasUrls() )

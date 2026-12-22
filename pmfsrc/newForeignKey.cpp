@@ -211,7 +211,7 @@ void NewForeignKey::newForeignKeyClicked()
         return;
     }
 
-    if( QMessageBox::information(this, "PMF", "Creating Foreign Key "+GString(indNameLE->text())+"\non table "+m_strFullTableName+"\nContinue?", "Yes", "No", 0, 0, 1) ) return;
+    if( QMessageBox::information(this, "PMF", "Creating Foreign Key "+GString(indNameLE->text())+"\non table "+m_strFullTableName+"\nContinue?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes  ) return;
 
     timer->start( 200 );
     aThread = new CreateForeignKeyThread;

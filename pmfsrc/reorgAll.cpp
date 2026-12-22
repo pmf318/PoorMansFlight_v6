@@ -464,7 +464,7 @@ void ReorgAll::writeIdxInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, OptionsTa
     int writeSysIdx = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_SYSIDX);
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_IDXSTMT);
 
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM ) continue;
@@ -475,7 +475,7 @@ void ReorgAll::writeIdxInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, OptionsTa
     GString entry;
     writeToUtf8File(outFile, "\t\t<indexes>");
 
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM ) continue;
@@ -497,7 +497,7 @@ void ReorgAll::writeForKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile * outFile, Optio
 {
     int count = 0;
     IDX_INFO* pIdx;
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_FORKEY  ) continue;
@@ -508,7 +508,7 @@ void ReorgAll::writeForKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile * outFile, Optio
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_FKEYSTMT);
 
     writeToUtf8File(outFile, "\t\t<foreign_keys>");
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_FORKEY ) continue;
@@ -533,7 +533,7 @@ void ReorgAll::writePrimKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, Optio
 {
     IDX_INFO* pIdx;
     int count = 0;
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_PRIM  ) continue;
@@ -546,7 +546,7 @@ void ReorgAll::writePrimKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, Optio
     int writeSysIdx = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_SYSIDX);
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_PKEYSTMT);
     int writeSchema = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_PKEYSCHEMA);
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_PRIM ) continue;
@@ -572,7 +572,7 @@ void ReorgAll::writeSeqToFile(QFile *outFile, GSeq <GString> *entry, GString tag
     if( entry->numberOfElements() > 0 )
     {
         writeToUtf8File(outFile, "\t\t<"+tag+"s>");
-        for( int i = 1; i <= entry->numberOfElements(); ++i )
+        for( int i = 1; i <= (int)entry->numberOfElements(); ++i )
         {
             //key = entry->elementAtPosition(i).removeAll('\n');
             key = linesToSingleLine(entry->elementAtPosition(i));
@@ -699,7 +699,7 @@ short ReorgAll::fillCreateTabLB()
     GSeq <IDX_INFO*> idxSeq = m_pDSQL->getIndexeInfo(iFullTabName);
     out += "-- Primary keys --\n";
     in = "";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_PRIM ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }
@@ -707,7 +707,7 @@ short ReorgAll::fillCreateTabLB()
 
     in = "";
     out += "-- Foreign keys --\n";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_FORKEY ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }
@@ -715,7 +715,7 @@ short ReorgAll::fillCreateTabLB()
 
     out += "-- Indexes --\n";
     in = "";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_DUPL || idxSeq.elementAtPosition(i)->Type == DEF_IDX_UNQ ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }
@@ -999,7 +999,7 @@ int ReorgAll::addPostgresDataTypes(QWidget * pWdgt, QGridLayout * grid)
 void ReorgAll::alterTableClicked()
 {
    NEWROW * aRow;
-   for( unsigned int i = 1; i <= rowSeq.numberOfElements(); ++ i )
+   for( unsigned long i = 1; i <= rowSeq.numberOfElements(); ++ i )
    {
        aRow = rowSeq.elementAtPosition(i);
        if( aRow->typeRB->isChecked() ) 
@@ -1067,7 +1067,7 @@ void ReorgAll::alterTable(NEWROW * aRow)
        msg = "FOR BIT DATA: Make sure that the default string starts with x (for example x'0000') and that it's twice the column size.";
        msg += "\n\n\nExecuting\n"+cmd+"\nContinue?";
    }
-   if( QMessageBox::information(this, "PMF", msg, "Yes", "No", 0, 0, 1) ) return;
+   if( QMessageBox::question(this, "PMF", msg, QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
    GString err = m_pDSQL->initAll(cmd);
 
 /*
@@ -1231,7 +1231,7 @@ void ReorgAll::delChecksClicked()
 
         GString constName = GString(checksLV->item(pos,0)->text());
 
-        if( QMessageBox::question(this, "PMF", "Drop Check "+constName+"?", "Yes", "No", 0, 1) != 0 ) continue;
+        if( QMessageBox::question(this, "PMF", "Drop Check "+constName+"?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton) != QMessageBox::Yes) continue;
         GString cmd = "alter table "+formTabName()+" drop constraint \""+constName+"\"";
         GString err = m_pDSQL->initAll(cmd);
         if( err.length() ) tm(err);
@@ -1382,9 +1382,9 @@ short ReorgAll::fillIndLV()
 
     GSeq<IDX_INFO*> idxSeq = m_pDSQL->getIndexeInfo(iFullTabName);
 
-    indexLV->setRowCount(idxSeq.numberOfElements());
+    indexLV->setRowCount((int)idxSeq.numberOfElements());
     IDX_INFO* pIdx;
-    for(int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         pIdx = idxSeq.elementAtPosition(i);
 
@@ -1524,7 +1524,7 @@ void ReorgAll:: delClicked()
             else if (GString(pItem->text()).occurrencesOf("UNIQUE") > 0 ) cmd = "alter table "+formTabName()+ " drop constraint "+indexName;
             else cmd = "drop index "+indexName+" on "+iFullTabName; //"Ordinary" Index
 		}
-		if( QMessageBox::question(this, "PMF", "Drop index "+indexName+"?", "Yes", "No", 0, 1) != 0 ) continue;
+		if( QMessageBox::question(this, "PMF", "Drop index "+indexName+"?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton) != QMessageBox::Yes ) continue;
         GString err = m_pDSQL->initAll(cmd);
 		if( err.length() ) tm(err);
 		
@@ -1680,7 +1680,8 @@ void ReorgAll::runInThread(int param)
 
 void ReorgAll::callReclaim()
 {
-    if( QMessageBox::information(this, "PMF", "This will attempt to free unused but still allocated disk space (usually after rows have been deleted from a table)\n\nContinue?", "Yes", "No", 0, 0, 1) ) return;
+	if( QMessageBox::question(this, "PMF", "This will attempt to free unused but still allocated disk space (usually after rows have been deleted from a table)\n\nContinue?",
+			QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
     runInThread(MODE_RECLAIM);
     return;
 }
@@ -2100,7 +2101,7 @@ void ReorgAll::callRebind()
         err = pApi->rebind(fileName);
         if( err.length() )
         {
-            if( QMessageBox::information(this, "PMF", "Error "+err+" binding "+fileName+"\n\nContinue?", "Yes", "No", 0, 0, 1) ) return;
+			if( QMessageBox::question(this, "PMF", "Error "+err+" binding "+fileName+"\n\nContinue?", QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
         }
         else bindLB->item(i)->setSelected(false);
         m_pDSQL->commit();
@@ -2159,7 +2160,7 @@ void ReorgAll::dropTab()
     m_mainWdgt->addTab(pWdgt, "Rename/drop columns");
 }
 
-void ReorgAll::itemChg(QTableWidgetItem * pItem)
+void ReorgAll::itemChg(QTableWidgetItem * )
 {
     //dropLW->setSortingEnabled(false);
     QFont font = this->font();
@@ -2183,7 +2184,7 @@ void ReorgAll::fillColLV()
     dropLV->setHorizontalHeaderItem(3, new QTableWidgetItem("Size"));
 
     QTableWidgetItem * pItem;
-    for( unsigned int i = 1; i <= pmfTable.columnCount(); ++ i )
+    for( int i = 1; i <= (int)pmfTable.columnCount(); ++ i )
     {
         pItem = new QTableWidgetItem();
         pItem->setData(Qt::DisplayRole, qlonglong(i));
@@ -2266,7 +2267,8 @@ void ReorgAll::dropCols()
         QMessageBox::information(this, "PMF", "Select column(s) to drop");
         return;
     }
-    if( QMessageBox::information(this, "PMF", "Dropping "+GString((long)selected.count())+" column(s), continue?", "Yes", "No", 0, 0, 1) ) return;
+	if( QMessageBox::question(this, "PMF", "Dropping "+GString((long)selected.count())+" column(s), continue?", QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
+
 
     for (long i = 0; i < selected.count(); ++i )
     {
@@ -2324,6 +2326,7 @@ void ReorgAll::sortClicked(int)
 
 void ReorgAll::deb(GString msg)
 {
+    (void) msg;
 //    printf("ReorgAll > %s\n", (char*) msg);
 }
 

@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>
 //#include <sqlcli.h>
+#include "gfile.hpp"
 
 /* For the Macintosh environment when generating 68K applications */
 #ifdef DB268K
@@ -193,9 +194,9 @@ GString db2dcli::connect(GString db, GString user, GString passwd, GString host,
     SQLCHAR   pwd[31];
 
 
-    strncpy((char *)server, (const char *)db, SQL_MAX_DSN_LENGTH );
-    strncpy((char *)uid,  (const char *)user, 19);
-    strncpy((char *)pwd, (const char *)passwd, 31);
+    GString::GStrncpy((char *)server, (const char *)db, SQL_MAX_DSN_LENGTH );
+    GString::GStrncpy((char *)uid,  (const char *)user, 19);
+    GString::GStrncpy((char *)pwd, (const char *)passwd, 31);
 
 
     int erc;
@@ -239,7 +240,7 @@ GString db2dcli::connect(GString db, GString user, GString passwd, GString host,
     return "";
 }
 
-GString db2dcli::reconnect(CON_SET *pCS)
+GString db2dcli::reconnect(CON_SET *)
 {
     return connect(m_strDB, m_strUID, m_strPWD, m_strHost, m_strPort);
 }
@@ -542,7 +543,7 @@ void db2dcli::testXML()
     /* Prepare an SELECT statement for retrieving      */
     /* data from XML columns.                          */
     //strcpy((char *)sqlstmt, "SELECT DESCRIPTION  FROM GLE.PRODUCT  WHERE PID='100-100-01'" );
-    strcpy((char *)sqlstmt, "SELECT BLOBCOL FROM GLE.BLC WHERE PARTNO=8" );
+    GString::GStrcpy((char *)sqlstmt, "SELECT BLOBCOL FROM GLE.BLC WHERE PARTNO=8" );
 
     deb("Stmt: "+GString(sqlstmt));
     /* Bind data for first XML column as SQL_C_BINARY. */
@@ -1056,8 +1057,8 @@ int db2dcli::loadFileIntoBuf(GString fileName, unsigned char** fileBuf, SQLINTEG
     FILE * f;
     //Apparently CR/LF is not counted in fread.
     //Even XML sources should be opened with "rb".
-    if( type == 1 ) f = fopen(fileName, "rb");
-    else f = fopen(fileName, "rb");
+    if( type == 1 ) f = GFile::gFopen(fileName, "rb");
+    else f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         deb("::loadFileIntoBuf reading file....");
@@ -1116,7 +1117,7 @@ long db2dcli::uploadBlob(GString sqlCmd, void* buffer, long size)
 long db2dcli::writeToFile(char* ptr, long length, GString blobFile)
 {
    FILE *fOut;
-   if( (fOut = fopen(blobFile, "w+b")) == NULL)
+   if( (fOut = GFile::gFopen(blobFile, "w+b")) == NULL)
    {
       deb("Could not open file "+blobFile);
       return 0;
@@ -1126,11 +1127,11 @@ long db2dcli::writeToFile(char* ptr, long length, GString blobFile)
    return 0;
 }
 
-long db2dcli::writeToFile(GString fileName, char** buf, int len)
+long db2dcli::writeToFile(GString fileName, char** buf, long len)
 {
     FILE * f;
-    f = fopen(fileName, "ab");
-    int written = fwrite(*buf,1,len,f);
+    f = GFile::gFopen(fileName, "ab");
+    long written = (long)fwrite(*buf, 1, len,f);
     fclose(f);
     return written;
 }
@@ -1314,7 +1315,7 @@ int db2dcli::isFixedChar(int i)
     }
     return 0;
 }
-GString db2dcli::descriptorToFile( GString cmd, GString &blobFile, int * outSize )
+GString db2dcli::descriptorToFile( GString cmd, GString &blobFile, long * outSize )
 {
 
     if( m_SQLHDBC == SQL_NULL_HDBC )
@@ -1543,7 +1544,7 @@ int  db2dcli::getDataBases(GSeq <CON_SET*> *dbList)
     char desc[256];
     SQLSMALLINT dsn_ret;
     SQLSMALLINT desc_ret;
-    SQLUSMALLINT direction;
+    //SQLUSMALLINT direction;
     SQLRETURN ret;
 
     deb("getDataBases allocating handle...");
@@ -1630,7 +1631,7 @@ long db2dcli::retrieveBlob( GString sqlCmd, GString &blobFile, int writeFile  )
     * writeFile == 0: Read LOB into memory
     * used by "Generate DDL"
     */
-    int outSize;
+    long outSize;
     if( writeFile ) return descriptorToFile(sqlCmd, blobFile, &outSize );
 
     long rc = 0;
@@ -1818,7 +1819,7 @@ void db2dcli::clearCommSequences()
     }
 }
 
-GString db2dcli::fillChecksView(GString table, int showRaw)
+GString db2dcli::fillChecksView(GString , int )
 {
     return "";
 }
@@ -1972,7 +1973,7 @@ int db2dcli::getTriggers(GString table, GString *text)
 {
     *text = "";
     GSeq <GString> trgSeq = getTriggerSeq(table);
-    for(int i = 1; i <= trgSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)trgSeq.numberOfElements(); ++i)
     {
         *text += "\n-- Trigger #"+GString(i)+":\n"+trgSeq.elementAtPosition(i);
     }
@@ -2125,7 +2126,7 @@ GSeq <IDX_INFO*> db2dcli::getIndexeInfo(GString table)
         indexSeq.add(pIdxInfo);
     }
     //Get foreign key statements: This re-initializes (*this)
-    for( int i = 1; i <= indexSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)indexSeq.numberOfElements(); ++i )
     {
         pIdxInfo = indexSeq.elementAtPosition(i);
         setForKeyDetails(table, pIdxInfo);
@@ -2146,7 +2147,7 @@ GString db2dcli::setIndexColUse(GString indSchema, GString indName, IDX_INFO* pI
     db2dcli tmpDSQL = db2dcli(*this);
     tmpDSQL.setCLOBReader(1);
     tmpDSQL.initAll(cmd);
-    for( int i = 1; i <= tmpDSQL.numberOfRows(); ++i )
+    for( int i = 1; i <= (int)tmpDSQL.numberOfRows(); ++i )
     {
         if( pIdx->Type != DEF_IDX_PRIM ) orderType = " " + tmpDSQL.rowElement(i,2).strip("'");
         colName = tmpDSQL.rowElement(i,3) == "NULL" ? "\""+tmpDSQL.rowElement(i,1).strip("'")+"\"" : tmpDSQL.rowElement(i,3);
@@ -2175,7 +2176,7 @@ void db2dcli::setForKeyDetails(GString table, IDX_INFO* pIdx)
     fTable = reftabschema+"."+reftabname.strip("'");
     temp = this->rowElement(1, 5).strip("'").strip().removeButOne();
     GSeq<GString> fkColSeq = temp.split(' ');
-    for(int i = 1; i <= fkColSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)fkColSeq.numberOfElements(); ++i )
     {
         fk += "\""+fkColSeq.elementAtPosition(i)+"\", ";
     }
@@ -2183,7 +2184,7 @@ void db2dcli::setForKeyDetails(GString table, IDX_INFO* pIdx)
 
     temp = this->rowElement(1, 6).strip("'").strip().removeButOne();
     GSeq<GString> pkColSeq = temp.split(' ');
-    for(int i = 1; i <= pkColSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)pkColSeq.numberOfElements(); ++i )
     {
         pk += "\""+pkColSeq.elementAtPosition(i)+"\", ";
     }
@@ -2218,18 +2219,18 @@ void db2dcli::setForKeyDetails(GString table, IDX_INFO* pIdx)
     pIdx->RefTab = fTable;
 }
 
-GString db2dcli::getChecks(GString table, GString filter)
+GString db2dcli::getChecks(GString table, GString )
 {
     GString text;
     GSeq <GString> checksSeq = getChecksSeq(table);
-    for(int i = 1; i <= checksSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)checksSeq.numberOfElements(); ++i)
     {
         text += "\n-- Check #"+GString(i)+":\n"+checksSeq.elementAtPosition(i)+"\n";
     }
     return text;
 }
 
-GSeq <GString> db2dcli::getChecksSeq(GString table, GString filter)
+GSeq <GString> db2dcli::getChecksSeq(GString table, GString )
 {
     deb("getChecksSeq start");
     GString tabSchema = this->tabSchema(table);
@@ -2311,7 +2312,7 @@ GSeq <GString> db2dcli::getTriggerSeq(GString table)
 
 int db2dcli::minColSeparator(GString col)
 {
-    for(int i = 1; i <= col.length(); ++i)
+    for(int i = 1; i <= (int)col.length(); ++i)
     {
         if( col[i] == '+') return i;
         if( col[i] == '-') return i;
@@ -2402,7 +2403,7 @@ int db2dcli::uploadLongBuffer( GString cmd, GString data, int isBinary)
 GString db2dcli::cleanString(GString in)
 {
     if( in.length() < 2 ) return in;
-    if( in[1UL] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
+    if( in[1L] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
     return in;
 }
 
@@ -2512,7 +2513,10 @@ int db2dcli::getColInfo(SQLHSTMT * stmt)
         setSimpleTypeSeq(sqlType);
 
         sqlIndVarSeq.add(nullable);
-        if( sqlType == SQL_BINARY || sqlType == SQL_VARBINARY  )sqlForBitSeq.add(m_iCharForBit);
+        if( sqlType == SQL_BINARY || sqlType == SQL_VARBINARY  )
+        {
+            sqlForBitSeq.add(m_iCharForBit);
+        }
         else sqlForBitSeq.add(0);
 
         if( sqlType == DB2CLI_BIT  )sqlBitSeq.add(1);
@@ -2520,6 +2524,7 @@ int db2dcli::getColInfo(SQLHSTMT * stmt)
 
         if(sqlType == DB2CLI_NVARCHAR ) sqlVarLengthSeq.add(32000);
         else sqlVarLengthSeq.add(size);
+        deb("::getColInfo, added to sizeSeq: "+GString(size)+" <-> "+GString(sqlVarLengthSeq.lastElement()));
 
         deb("::getColInfo, sqlVarLengthSeq: "+GString(sqlVarLengthSeq.numberOfElements())+" elements");
         if(sqlType == DB2CLI_XML || sqlType == -370 ) xmlSeq.add(1);
@@ -2618,7 +2623,7 @@ int db2dcli::handleLobsAndXmls(int col, GString * out, int getFullXML, short* is
     if( lobSeq.elementAtPosition(col) == 1 || lobSeq.elementAtPosition(col) == 2) sqlColType = SQL_C_BINARY;
     else if( lobSeq.elementAtPosition(col) == 3 ) sqlColType = SQL_C_CHAR;
 
-    if( lobSeq.elementAtPosition(col) > 0 && !m_iReadCLOBs || lobSeq.elementAtPosition(col) == 1 && m_iReadCLOBs  )
+    if( (lobSeq.elementAtPosition(col) > 0 && !m_iReadCLOBs) || (lobSeq.elementAtPosition(col) == 1 && m_iReadCLOBs)  )
     {
         deb("Trying as LOCATOR");
         if( lobSeq.elementAtPosition(col) == 1 ) rc = SQLGetData(m_SQLHSTMT, col, SQL_C_BLOB_LOCATOR, buf, XML_MAX, &(ind));

@@ -58,7 +58,6 @@ private:
    void exportAsXml(GString fileName);
    int insertIntoTable(int row, PmfTable * table);
    GString columnDdl(int col);
-   void exportAsDel(GString fileName);
    QTableWidget *m_pTabWdgt;
    QPushButton * okBt;
    QPushButton * escBt;

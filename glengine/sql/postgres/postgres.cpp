@@ -189,6 +189,7 @@ postgres::~postgres()
     disconnectInternal();
 
     m_postgresobjCounter--;
+    printf("ConnCount (dtor): %i\n", m_postgresConnectionCounter);
     //m_IDSQCounter--;
     deb("Dtor, clearing RowData...");
     clearSequences();
@@ -237,7 +238,7 @@ GString postgres::connect(GString db, GString uid, GString pwd, GString host, GS
         return this->connectInternal(&cs);
     }
     else m_postgresConnectionCounter++;
-    printf("ConnCount: %i\n", m_postgresConnectionCounter);
+    printf("ConnCount (5): %i\n", m_postgresConnectionCounter);
     return "";
 }
 
@@ -281,7 +282,7 @@ GString postgres::connectInternal(CON_SET * pCs)
         return m_strLastError;
     }
     else m_postgresConnectionCounter++;
-    printf("ConnCount: %i\n", m_postgresConnectionCounter);
+    printf("ConnCount (1): %i\n", m_postgresConnectionCounter);
     if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
     return "";
 }
@@ -336,7 +337,7 @@ GString postgres::reconnectInternal(CON_SET *pCS)
     if (PQstatus(m_pgConn) == CONNECTION_OK  )
     {
         deb("::reconnect OK");
-        printf("ConnCount: %i\n", m_postgresConnectionCounter);
+        printf("ConnCount (2): %i\n", m_postgresConnectionCounter);
         m_strPWD = _pwdFromCmd = pCS->PWD;
         if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
         return "";
@@ -357,7 +358,7 @@ GString postgres::reconnectInternal(CON_SET *pCS)
         if (PQstatus(m_pgConn) == CONNECTION_OK  )
         {
             deb("::reconnect OK");
-            printf("ConnCount: %i\n", m_postgresConnectionCounter);
+            printf("ConnCount (3): %i\n", m_postgresConnectionCounter);
             if( m_strEncoding.length()) PQexec(m_pgConn, "SET CLIENT_ENCODING TO '"+m_strEncoding+"'; ");
             return "";
         }
@@ -368,7 +369,7 @@ GString postgres::reconnectInternal(CON_SET *pCS)
     m_strLastError = this->sqlErrInternal();
     m_pgConn = NULL;
     //m_strLastError = PQerrorMessage(m_pgConn);
-    printf("ConnCount: %i\n", m_postgresConnectionCounter);
+    printf("ConnCount (4): %i\n", m_postgresConnectionCounter);
     return m_strLastError;
 }
 
@@ -404,7 +405,7 @@ int postgres::disconnectInternal()
     }
     deb("Disconnecting and closing...done.");
     m_postgresConnectionCounter--;
-    printf("ConnCount: %i\n", m_postgresConnectionCounter);
+    printf("ConnCount (disconnect): %i\n", m_postgresConnectionCounter);
     return 0;
 }
 
@@ -487,7 +488,7 @@ GString postgres::initAllInternal(GString message, long maxRows,  int getLen, in
             }
         }
 
-        if( maxRows > 0 && m_iNumberOfRows >= (unsigned long) maxRows ) break;
+        if( maxRows > 0 && m_iNumberOfRows >= maxRows ) break;
         m_iNumberOfRows++;
         allRowsSeq.add( pRow );
     }
@@ -720,7 +721,7 @@ GString postgres::initAllCrs(GString message, long maxRows,  int getLen)
             }
         }
 
-        if( maxRows >= 0 && m_iNumberOfRows >= (unsigned long) maxRows ) break;
+        if( maxRows >= 0 && m_iNumberOfRows >= maxRows ) break;
         m_iNumberOfRows++;
         allRowsSeq.add( pRow );
         m_pRes = PQexec(m_pgConn, "FETCH NEXT in myCRS");
@@ -1167,9 +1168,7 @@ GString postgres::realName(const short & sqlType)
     switch(sqlType)
     {
             return "Numeric";
-
             return "Time";
-
         default:
             return "'string'";
     }
@@ -1181,7 +1180,7 @@ int postgres::loadFileIntoBufNoConvert(GString fileName, char** fileBuf, int *si
     FILE * f;
     //Apparently CR/LF is not counted in fread.
     //Even XML sources should be opened with "rb".
-    f = fopen(fileName, "rb");
+    f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         char* fb;
@@ -1210,23 +1209,23 @@ int postgres::loadFileIntoBuf(GString fileName, char** fileBuf, int *size)
     FILE * f;
     //Apparently CR/LF is not counted in fread.
     //Even XML sources should be opened with "rb".
-    f = fopen(fileName, "rb");
+    f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         char* fb;
-        int sz;
+        long sz;
         deb("::loadFileIntoBuf reading file....");
         fseek(f, 0, SEEK_END);
         sz = ftell(f);
         fseek(f, 0, SEEK_SET);
         fb = new char[sz+1];
-        int res = fread(fb,sizeof(char),sz, f);
+        long res = (long)fread(fb,sizeof(char), sz, f);
         fclose(f);
         deb("::trying to encode....");
         std::string enc = GStuff::base64_encode((unsigned char*) fb, sz);
         deb("::trying to encode....Done.");
         delete [] fb;
-        sz = enc.size();
+        sz = (long)enc.size();
         fb = new char[sz+1];
         strncpy(fb, (char*)GString(enc), sz);
         fb[sz] = '\0';
@@ -1295,7 +1294,7 @@ void postgres::impExpLob()
     m_pRes = PQexec(m_pgConn, "end");
 }
 
-GString postgres::allPurposeFunction(GKeyVal *pKeyVal)
+GString postgres::allPurposeFunction(GKeyVal *pKeyVal, GKeyVal * outFileSeq )
 {
     //GString s =  (*pKeyVal)[1]->key;
     if( pKeyVal->hasKey("UNLINK_BLOB"))
@@ -1312,7 +1311,7 @@ GString postgres::allPurposeFunction(GKeyVal *pKeyVal)
     }
     else if( pKeyVal->hasKey("EXPORT_TO_OWN"))
     {
-        return exportOwnFormat(pKeyVal);
+        return exportOwnFormat(pKeyVal, outFileSeq);
     }
 
     return "";
@@ -1388,10 +1387,10 @@ void postgres::convertToBin(GString inFile, GString outFile)
         count++;
     }
 
-    int size = sizeof(outStream);
+    //int size = sizeof(outStream);
 }
 
-GString postgres::exportOwnFormat(GKeyVal *pKeyVal)
+GString postgres::exportOwnFormat(GKeyVal *pKeyVal, GKeyVal * )
 {
     GString data;
     deb("::exportOwnFormat, start");
@@ -1724,7 +1723,7 @@ long postgres::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lob
     return 0;
 }
 
-GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSize )
+GString postgres::descriptorToFile( GString cmd, GString &blobFile, long * outSize )
 {
     deb("::descriptorToFile, cmd: "+cmd);
     if(cmd.subString(1, 10) == "SAVEPGSQL ")
@@ -1791,15 +1790,15 @@ GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
 //    }
     //If data was fetched as base64, use this:
     FILE * f;
-    f = fopen(blobFile, "wb");
+    f = GFile::gFopen(blobFile, "wb");
     deb("::descriptorToFile: col: "+colName+", sqltype: "+GString(sqlType(colName))+", dataFile: "+blobFile);
     if( sqlType(colName) == PSTGRS_BYTEA )
     {
         deb("::descriptorToFile: have BYTEA");
         std::string ret = GStuff::base64_decode((char*) raw);
-        *outSize = fwrite((char*) ret.c_str(),1,ret.size(),f);
+        *outSize = (int)fwrite((char*) ret.c_str(),1,ret.size(),f);
     }
-    else *outSize = fwrite((char*) raw, 1, raw.length(), f);
+    else *outSize = (int)fwrite((char*) raw, 1, raw.length(), f);
     fclose(f);
     err = sqlError();
     if( err.occurrencesOf("22p05") && *outSize > 0 ) return "";
@@ -1809,8 +1808,8 @@ GString postgres::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
 int postgres::writeToFile(GString fileName, GString data, int len)
 {
     FILE * f;
-    f = fopen(fileName, "ab");
-    int written = fwrite((char*) data,1,len,f);
+    f = GFile::gFopen(fileName, "ab");
+    int written = (int)fwrite((char*) data,1,len,f);
     fclose(f);
     return written;
 }
@@ -1933,11 +1932,18 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
     COL_SPEC *cSpec;
 
     postgres tmpSql(*this);
+
+    //pre-check for constraints for any column in this table. Saves time later/below
+    GString cmd = "SELECT * FROM information_schema.constraint_column_usage WHERE table_name='"+tabName+"' AND "
+           "table_schema='"+tabSchema+"' AND table_catalog='"+m_strCurrentDatabase+"'";
+    tmpSql.initAll(cmd);
+    int tableHasConstraints = tmpSql.numberOfRows();
+
     tmpSql.initAll("select * from "+table, 0);
 
     this->setCLOBReader(1); //This will read any CLOB into fieldData
 
-    GString cmd = "SELECT column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable, column_default, is_identity, "
+    cmd = "SELECT column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable, column_default, is_identity, "
                   "identity_generation, identity_start, identity_increment, identity_maximum, identity_minimum, identity_cycle, is_updatable "
                   "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+tabSchema+"' AND table_name='"+tabName+"'";
     deb("::getColSpecs: "+cmd);
@@ -1993,7 +1999,8 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
         {
             cSpec->Nullable = "NOT NULL";
         }
-        if( !this->isNull(i, 7) )
+        //if( !this->isNull(i, 7) )
+        if( this->rowElement(i,7) != "NULL" )
         {
             cSpec->Default = this->rowElement(i,7);
             GString tmp = cSpec->Default;
@@ -2006,6 +2013,9 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
             cSpec->Misc = "GENERATED "+this->rowElement(i, 9).strip("\'")+" AS IDENTITY (START WITH "+this->rowElement(i, 10).strip("\'")+" INCREMENT BY "+this->rowElement(i, 11).strip("\'")+")";
             //cSpec->Default = "";
         }
+        //Check constraints for each column
+        if( tableHasConstraints ) cSpec->Misc += getConstraintForCol(tabSchema, tabName, cSpec->ColName);
+
 
         specSeq->add(cSpec);
 
@@ -2014,6 +2024,39 @@ int postgres::getColSpecs(GString table, GSeq<COL_SPEC*> *specSeq)
     this->setCLOBReader(0);
     return 0;
 }
+
+GString postgres::getConstraintForCol(GString schema, GString tableName, GString col)
+{
+    postgres * tmp = new postgres(*this);
+    GString cmd = "SELECT * FROM information_schema.constraint_column_usage WHERE table_name='"+tableName+"' AND "
+           "table_schema='"+schema+"' AND table_catalog='"+m_strCurrentDatabase+"' AND "
+           "column_name='"+col+"'";
+    tmp->initAll(cmd);
+    if( tmp->numberOfRows() == 0 )
+    {
+        delete tmp;
+        return "";
+    }
+
+    cmd = "SELECT usg.constraint_name, check_clause FROM information_schema.columns cols "
+        "join information_schema.constraint_column_usage usg on "
+        "usg.table_name='"+tableName+"' AND usg.column_name=cols.column_name and cols.table_schema=usg.table_schema "
+        "join information_schema.check_constraints cstrt on  usg.constraint_name=cstrt.constraint_name and cstrt.constraint_schema=usg.table_schema "
+        "and cols.table_catalog=usg.table_catalog and usg.table_catalog=cstrt.constraint_catalog "
+        " WHERE cols.table_name=usg.table_name and cols.table_schema='"+schema+"' and cols.table_catalog='"+m_strCurrentDatabase+"' "
+        " and cols.column_name='"+col+"' and usg.column_name=cols.column_name";
+    tmp->initAll(cmd);
+
+
+    GString ret;
+    if( tmp->numberOfRows() > 0 ) ret = "CONSTRAINT \""+tmp->rowElement(1, 1).strip("\'")+"\" CHECK ("+tmp->rowElement(1, 2).strip("\'")+")";
+
+
+    delete tmp;
+    printf("CONSTR CMD: %s\nRET: %s\n", (char*) cmd, (char*) ret);
+    return ret;
+}
+
 
 int postgres::getIdentityColParams(GString table, int *seed, int * incr)
 {
@@ -2240,7 +2283,7 @@ void postgres::getIndexInfo(GString cmd, GSeq <IDX_INFO*> *indexSeq, GString tab
         deb("::getIndexInfo, i: "+GString(i)+", currIDx: "+GString(i)+", Name: "+pIdx->Name+", Type: "+pIdx->Type);
     }
     //Doing this outside the loop saves a (short lived) connection instance
-    for( int i = 1; i <= indexSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)indexSeq->numberOfElements(); ++i )
     {
         getConstraintStmt(indexSeq->elementAtPosition(i), tableName);
     }
@@ -2609,7 +2652,7 @@ int postgres::uploadLongBuffer( GString cmd, GString data, int isBinary )
 GString postgres::cleanString(GString in)
 {
     if( in.length() < 2 ) return in;
-    if( in[1UL] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
+    if( in[1L] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
     //if( in[1UL] == '\"' && in[in.length()] == '\"' ) return in.subString(2, in.length()-2);
     return in;
 }
@@ -2935,9 +2978,8 @@ void postgres::clearPgRes()
 
 bool postgres::isColFunction(GString in)
 {
-    for(int i = 1; i <= columnFunctionSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)columnFunctionSeq.numberOfElements(); ++i )
     {
-        GString msg = "IN: "+in+"test: "+columnFunctionSeq.elementAtPosition(i);
         if(in.upperCase() == columnFunctionSeq.elementAtPosition(i).upperCase() ) return true;
     }
     return false;

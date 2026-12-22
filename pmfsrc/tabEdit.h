@@ -175,9 +175,8 @@ public:
     GString createConstraintForThisItem(QTableWidgetItem* pItem);
     GString createFullConstraint(QTableWidgetItem* pItem, GSeq<GString> *unqCols);
 	void setGDebug(GDebug * gd);
-    int writeDataToFile(QTableWidgetItem* pItem, GString file, int* outSize);
-    int writeDataToFile(GString file, int * outSize);
-    void setCellFont(QFont* font);
+    int writeDataToFile(QTableWidgetItem* pItem, GString file, long* outSize);
+    int writeDataToFile(GString file, long * outSize);
     void initTxtEditor(TxtEdit * pTxtEdit);
     GString createUniqueColConstraint(QTableWidgetItem * pItem);
     GString createUniqueColConstraintForItem(QTableWidgetItem * pItem, GSeq <GString> * unqCols);
@@ -455,7 +454,7 @@ public slots:
 	void versionCheckTimerEvent(QTimerEvent*);
 	GString currentSchema();
     GString currentContext();
-    int writeHist(GString table, GString action, QTableWidgetItem * pItem, GString sqlCmd = "");
+    //int writeHist(GString table, GString action, QTableWidgetItem * pItem, GString sqlCmd = "");
 	void slotRightClickActionCell();
 	void slotRightClickActionRow();
 	void slotRightClickActionAddConstraint();
@@ -488,8 +487,6 @@ public slots:
     void slotFilterHistByTable();
     void slotLineEditFilter();
     void slotLineEditUpdate();
-    void slotLabelLinkClicked(QString);
-    void itemDoubleClicked(int row, int column);
     void showDbConnInfo();
     //void slotDBNameSelected();
     void upperGroupBoxClicked();
@@ -527,7 +524,6 @@ public slots:
 	GString getTxtEditText(TxtEdit* pTE);
 	void setTxtEditText(TxtEdit* pTE, GString txt);
 	GString getItemText(QTableWidgetItem* pItem);
-	void setItemText(QTableWidgetItem* pItem, GString txt);
 	
 
     //void dropEvent( QDropEvent *event );

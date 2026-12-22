@@ -117,6 +117,7 @@ odbcDSQL::odbcDSQL(QObject * parent)
 odbcDSQL::odbcDSQL()
 #endif
 {
+    PMF_UNUSED(parent);
     m_odbcDSQLobjCounter++;
     //m_IDSQCounter++;
     m_iTruncationLimit = 500;
@@ -208,7 +209,7 @@ GString odbcDSQL::connect(CON_SET * pCs)
     return this->connect(pCs->DB, pCs->UID, pCs->PWD, pCs->Host, pCs->Port);
 }
 
-GString odbcDSQL::reconnect(CON_SET *pCS)
+GString odbcDSQL::reconnect(CON_SET *)
 {
     return connect(m_strDB, m_strUID, m_strPWD, m_strHost, m_strPort);
 }
@@ -942,8 +943,8 @@ int odbcDSQL::loadFileIntoBuf(GString fileName, unsigned char** fileBuf, SQLLEN 
     FILE * f;
 	//Apparently CR/LF is not counted in fread.
 	//Even XML sources should be opened with "rb".
-    if( type == 1 ) f = fopen(fileName, "rb");
-    else f = fopen(fileName, "rb");
+    if( type == 1 ) f = GFile::gFopen(fileName, "rb");
+    else f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         deb("::loadFileIntoBuf reading file....");
@@ -1057,7 +1058,7 @@ long odbcDSQL::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lob
 
 }
 */
-GString odbcDSQL::descriptorToFile( GString cmd, GString &blobFile, int * outSize )
+GString odbcDSQL::descriptorToFile( GString cmd, GString &blobFile, long * outSize )
 {
     deb("::descriptorToFile, cmd: "+cmd);
     if( m_SQLHDBC == SQL_NULL_HDBC )
@@ -1116,7 +1117,7 @@ GString odbcDSQL::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
 
 
     char *buf;
-    int bufLen = 10000000; //Read 10MB Blocks
+    long bufLen = 10000000; //Read 10MB Blocks
     buf = new char[bufLen+1];
 
 
@@ -1189,11 +1190,11 @@ GString odbcDSQL::descriptorToFile( GString cmd, GString &blobFile, int * outSiz
 
     return m_strLastError;
 }
-int odbcDSQL::writeToFile(GString fileName, char** buf, int len)
+long odbcDSQL::writeToFile(GString fileName, char** buf, long len)
 {
     FILE * f;
-    f = fopen(fileName, "ab");
-    int written = fwrite(*buf,1,len,f);
+    f = GFile::gFopen(fileName, "ab");
+    long written = (long)fwrite(*buf,1,len,f);
     fclose(f);
     return written;
 }
@@ -1908,7 +1909,7 @@ int odbcDSQL::uploadLongBuffer( GString cmd, GString data, int isBinary )
 GString odbcDSQL::cleanString(GString in)
 {
     if( in.length() < 2 ) return in;
-    if( in[1UL] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
+    if( in[1L] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
     return in;
 }
 int odbcDSQL::isLongTypeCol(int i)
@@ -2198,7 +2199,7 @@ int odbcDSQL::tableIsEmpty(GString tableName)
     return 0;
 }
 
-int odbcDSQL::deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause)
+int odbcDSQL::deleteViaFetch(GString tableName, GSeq<GString> * , int rowCount, GString whereClause)
 {
     GString cmd = "DELETE TOP ("+GString(rowCount)+") FROM "+tableName;
     if( whereClause.length() ) cmd += " WHERE "+whereClause;

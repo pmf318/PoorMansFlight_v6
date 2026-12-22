@@ -31,7 +31,7 @@ ClickLabel::~ClickLabel()
 {
 }
 
-void ClickLabel::mousePressEvent(QMouseEvent* event)
+void ClickLabel::mousePressEvent(QMouseEvent* )
 {
     emit clicked();
 }

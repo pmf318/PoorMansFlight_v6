@@ -56,6 +56,7 @@
 
 
 #include "gstring.hpp"
+#include "gfile.hpp"
 #include "gdebug.hpp"
 
 //Moved this here  from .hpp
@@ -181,7 +182,7 @@ int GSocket::sendRaw ( GString msg )
 #else
     int status = ::send ( m_Socket, msg, msg.length(), 0 );//MSG_NOSIGNAL
 #endif
-    deb("SendRaw, status: "+GString(status));
+    deb("SendRaw, status(res): "+GString(status));
     if ( status == -1 ) return 1;
 
     return 0;
@@ -287,7 +288,8 @@ int GSocket::httpRecvRawToFile ( GString server, GString srcFile, GString fileNa
 
     deb("RecRawToFile start");
     FILE * pFile;
-    pFile = fopen (fileName, "wb");
+	pFile = GFile::gFopen(fileName, "wb");
+    //pFile = fopen (fileName, "wb");
     if( pFile == NULL )
     {
         deb("RecRawToFile cannot open trgFile");
@@ -354,6 +356,7 @@ int GSocket::downloadSize()
 
 int GSocket::recvRawText ( GString * data )
 {
+printf("GSocket::recvRawText start\n");
     char buf [ bufSize ];
     m_iStopFlag = 0;
     deb("RecRaw start");
@@ -387,6 +390,7 @@ int GSocket::recvRawText ( GString * data )
         fullLen += lng;
         deb("Buf: ->"+GString(buf, lng)+"<- LNG: "+GString(lng));
         *data += GString(buf, lng);
+        printf("GSocket::recvRawText, lng: %i\n", lng);
 //        if( lng < bufSize ) break;
     }
     deb("RECV LNG FINAL: "+GString(fullLen));
@@ -481,9 +485,12 @@ int GSocket::connect ( GString host, int port, int timeoutSec, int timeOutUSec )
 
 int GSocket::connectWin ( GString host, int port, int timeoutSec, int timeOutUSec )
 {
-	
-	int rc = 0;
-	#ifdef MAKE_VC //Windows
+    #ifndef MAKE_VC //Linux
+    (void) host;
+    (void) port;
+    (void) timeoutSec;
+    (void) timeOutUSec;
+    #else  //Windows
 	deb("Connect (WIN) host: "+host+", port: "+GString(port)+", timeOut: "+GString(timeoutSec)+"."+GString(timeOutUSec));
 	WSADATA wsaData;
 	int iResult = WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -617,13 +624,13 @@ if ( iResult != NO_ERROR )
         if (setsockopt (m_Socket, SOL_SOCKET, SO_RCVTIMEO, (char *)&timeout, sizeof(timeout)) < 0) return 2;
         if (setsockopt (m_Socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,  sizeof(timeout)) < 0) return 3;
 
-        rc = ::connect(m_Socket, rp->ai_addr, rp->ai_addrlen);
+        rc = ::connect(m_Socket, rp->ai_addr, (int)rp->ai_addrlen);
 		deb("looping aiList, connecting socket, rc: "+GString(rc));		
         if ( rc != -1 )
         {
              //perror("socket error(2)");
              //Not sure about bind...
-            ::bind(m_Socket, rp->ai_addr, rp->ai_addrlen);
+            ::bind(m_Socket, rp->ai_addr, (int)rp->ai_addrlen);
             //perror("socket error(3)");
             int optval = 1;
             setsockopt ( m_Socket, SOL_SOCKET, SO_REUSEADDR, ( const char* ) &optval, sizeof ( optval ) );

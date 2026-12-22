@@ -29,6 +29,7 @@
 #include <qvarlengtharray.h>
 #include <QStyleFactory>
 #include <QMessageBox>
+#include <QScreen>
 
 
 #include <string>
@@ -190,7 +191,7 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
     {
         remove(logFile);
         FILE *f;
-        if(( f = fopen( logFile, "w" )) == NULL )
+        if(( f = GFile::gFopen( logFile, "w" )) == NULL )
         {
             QMessageBox::information(0, "PMF", "Cannot create logFile");
             return 1;
@@ -235,9 +236,29 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
         }
         else
         {
-	
+
            bool res = pmf.restoreGeometry(settings.value("geometry").toByteArray());
-           if( !res ) pmf.showFullScreen();
+           if( !res ) pmf.setGeometry(getDefaultGeometry());
+#if QT_VERSION >= 0x050000
+           int x, y, w, h;
+           pmf.getGeometry(&x, &y, &w, &h);
+           printf("Geometry: x: %i, y: %i, w: %i, h: %i\n", x, y, w, h);
+           QScreen *screen = QGuiApplication::primaryScreen();
+           if( w >= screen->geometry().width() || h >= screen->geometry().height() ) pmf.setGeometry(getDefaultGeometry());
+#else
+            QRect screenGeometry = QApplication::desktop()->screenGeometry();
+            int posX, posY, width, height;
+            pmf.getGeometry(&posX, &posY, &width, &height);
+            if( posY + height > screenGeometry.height() || posX + width >screenGeometry.width()
+                    || posX < 0 || posY < 0 || pmf.windowState() == Qt::WindowMaximized
+                    || width < 1024 || height < 768 )
+            {
+                printf("Setting Geometry: x: %i, y: %i, w: %i, h: %i\n", 30, 50, min(screenGeometry.width()-60, 1200), min(screenGeometry.height()-100, 900));
+                pmf.setGeometry(30, 50, min(screenGeometry.width()-60, 1200), min(screenGeometry.height()-100, 900));
+            }
+#endif
+
+
 
 /*
 #if QT_VERSION >= 0x060000
@@ -285,7 +306,7 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
             //if( col.red() < 99 && col.green() < 99 && col.blue() < 99 )pmf.setColorScheme(PmfColorScheme::None, pmfDarkPalette);
             //!Dark if( Helper::isSystemDarkPalette() ) pmf.setColorScheme(PmfColorScheme::NewDark, pmfDarkPalette);
         }
-        int x, y, w, h;
+        //int x, y, w, h;
         pmf.show();
         //pmf.getGeometry(&x, &y, &w, &h);
         //printf("Geometry: x: %i, y: %i, w: %i, h: %i\n", x, y, w, h);
@@ -302,7 +323,7 @@ SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFI
          {
                w->setPalette(fusionDarkPalette);
         }
-         */        
+         */
         app.exec();
         pGDeb->debugMsg("main", 1, "app done.");
         settings.setValue("geometry", pmf.saveGeometry());

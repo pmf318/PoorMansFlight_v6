@@ -63,6 +63,7 @@ void XmlEdit::XmlHighlighter::setDarkColors()
 
 void XmlEdit::XmlHighlighter::init(PmfColorScheme useColorScheme)
 {    
+    PMF_UNUSED(useColorScheme);
 	m_parent = NULL;
     //if( !useColorScheme ) return;
 	printf("XmlEdit::XmlHighlighter: checking darkMode: %i\n", Helper::isSystemDarkPalette());
@@ -435,11 +436,21 @@ XmlEdit::~XmlEdit()
 
 bool XmlEdit::Conform()
 {
-  QString errorStr;
-  int errorLine, errorColumn;
+
   QDomDocument doc;
-  return doc.setContent(text(),false, &errorStr, &errorLine, &errorColumn);
+  bool result;
+#if QT_VERSION >= 0x060000
+	QDomDocument::ParseResult res = doc.setContent(text());
+    if( GString(res.errorMessage).length() ) result = false;
+#else	
+	QString errorStr;
+	int errorLine, errorColumn;	
+    result = doc.setContent(text(),false, &errorStr, &errorLine, &errorColumn);
+#endif	
+	return result;
 }
+
+
 QString XmlEdit::text()
 {
 	return toPlainText();
@@ -581,21 +592,27 @@ GString XmlEdit::checkSyntax()
 {
   if (text().size() > 0 )
   {
-    QString errorStr;
-    int errorLine, errorColumn;
+    QString errorStr;    
     QDomDocument doc;
-	
+#if QT_VERSION >= 0x060000
+	QDomDocument::ParseResult res = doc.setContent(text());
+    if( GString(res.errorMessage).length() ) 
+    {
+		highlightLine(res.errorLine);
+		return GString(res.errorMessage)+" at line "+GString(res.errorLine);		
+    }
+#else		
+	int errorLine, errorColumn;
     if (!doc.setContent(text(),false, &errorStr, &errorLine, &errorColumn)) {
         //GString line = document()->findBlockByLineNumber( errorLine-1 ).text();
 		//setCursorPosition(errorLine-1, errorColumn-1);
 		highlightLine(errorLine-1);
 		return GString(errorStr)+" at line "+GString(errorLine-1);      
-    } else {
-        highlightLine(-1);
-		return "Syntax is valid.";		
     }
-  }  
-  return "";
+#endif	
+	}  
+	highlightLine(-1);
+	return "Syntax is valid.";		
 }
 
 void XmlEdit::highlightLine(int line)

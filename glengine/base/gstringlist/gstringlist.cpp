@@ -10,7 +10,8 @@
 #endif
 
 #include <stdio.h>
-
+//static unsigned long _ulGStringListInstanceCount = 0;
+//static int _iGStringListDebug = 0;
 
 GStringList::GStringList()
 {

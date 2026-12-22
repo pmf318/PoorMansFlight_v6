@@ -113,7 +113,7 @@ void Querydb::listDoubleClicked(QListWidgetItem * pItem)
     {
         if( resultLB->item(i) == pItem )
         {
-            if( i + 1 > m_cmdSeq.numberOfElements() ) return;
+            if( i + 1 > (int)m_cmdSeq.numberOfElements() ) return;
             m_pPmf->createNewTab(m_cmdSeq.elementAtPosition(i+1), 0);
         }
     }

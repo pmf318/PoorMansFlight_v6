@@ -191,7 +191,7 @@ LoginBox::LoginBox( GDebug *pGDeb, QWidget* parent ): QDialog(parent)
     m_pIDSQL = NULL;
     initBox();
     resize( 270, 180 );
-    QWidget * host = parent; //this->parentWidget();
+    //QWidget * host = parent; //this->parentWidget();
     //QRect hostRect = host->geometry();
     //this->move(hostRect.center() - this->rect().center());
 }
@@ -283,8 +283,10 @@ void LoginBox::createPluginInfo()
     pInfoLBL->setHidden(true);
 
 
-    int lastCheckedVer = settings.value("LastCheckedVer", -1).toInt() ;
-    if( lastCheckedVer >= 0 && lastCheckedVer > GString(PMF_VER).asInt())
+    QSettings pmfVerSettings(_CFG_DIR, "pmf6");
+    GString currentRelease  = pmfVerSettings.value("currentRelease", "").toString();
+    currentRelease = currentRelease .removeAll('.');
+    if(  currentRelease.asInt() > GString(PMF_VER).asInt())
     {
         QLabel * updLBL = new QLabel(this);
         QPalette pal = updLBL->palette();
@@ -457,7 +459,7 @@ void LoginBox::okClicked()
     {
         GSeq <CON_SET*> conSetList;
         m_pIDSQL->getDataBases(&conSetList);
-        for(int i = 1; i <= conSetList.numberOfElements(); ++i )
+        for(int i = 1; i <= (int)conSetList.numberOfElements(); ++i )
         {
             if(conSetList.elementAtPosition(i)->DB == dbName) hostName = conSetList.elementAtPosition(i)->Host;
         }
@@ -951,7 +953,7 @@ void LoginBox::findDatabases()
 
     int saveCon = 0;
     if( QMessageBox::question(this, "PMF", "Found "+GString(conSetList.numberOfElements())+" databases. Save connection information?", QMessageBox::Yes, QMessageBox::No) == QMessageBox::Yes )saveCon = 1;
-    for( int i = 1; i <= conSetList.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)conSetList.numberOfElements(); ++i )
     {
         GString db = conSetList.elementAtPosition(i)->DB.strip("\'");
         dbNameCB->addItem(db);
@@ -1016,7 +1018,7 @@ void LoginBox::getConnDataSlot(int pos)
     CON_SET * pCS;
 
     seqConSet = m_pConnSet->filteredSet(dbTypeCB->currentText(), dbName, getHost(host), getPort(host));
-    for( int i = 1; i <= seqConSet.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)seqConSet.numberOfElements(); ++i )
     {
         pCS = seqConSet.elementAtPosition(i);
         userNameCB->addItem(pCS->UID);
@@ -1026,7 +1028,7 @@ void LoginBox::getConnDataSlot(int pos)
 
     m_pConnSet->getStoredCons(dbTypeCB->currentText(), &seqConSet);
 
-    for( int i = 1; i <= seqConSet.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)seqConSet.numberOfElements(); ++i )
     {        
         pCS = seqConSet.elementAtPosition(i);
         if( host != _LGNBOX_ALL_DATABASES && host != pCS->Host+":"+pCS->Port ) continue;
@@ -1086,7 +1088,7 @@ int LoginBox::checkPlugins(GString pluginPath)
 
     GSeq <PLUGIN_DATA*> list;
     DSQLPlugin::PluginNames(&list);
-    for( int i = 1; i <= list.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)list.numberOfElements(); ++i )
     {
         GString libName = list.elementAtPosition(i)->PluginName;
         #if defined(MAKE_VC) || defined (__MINGW32__)
@@ -1107,6 +1109,7 @@ int LoginBox::bindAndConnect(DSQLPlugin *pDSQL, GString db, GString uid, GString
 
     deb("bindAndConnect db: "+db+", uid: "+uid+", node: "+node+", port: "+port);
     CON_SET cs;
+    cs.init();
     cs.DB = db;
     cs.UID = uid;
     cs.PWD = pwd;
@@ -1222,16 +1225,25 @@ void LoginBox::runAutoCatalog()
     QFile file(autoCatalogFilePath()+STARTUP_FILE_NAME);
     file.open(QFile::ReadOnly|QFile::Text);
 
-    QDomDocument dom;
-    QString error;
-    int line, column;
-
+    QDomDocument dom;    
+#if QT_VERSION >= 0x060000
+	QDomDocument::ParseResult res = dom.setContent(&file);
+    if( GString(res.errorMessage).length() ) 
+    {
+        msg("pmf_startup.xml: "+GString(res.errorMessage)+", line "+GString(res.errorLine)+", column: "+GString(res.errorColumn));
+        file.close();
+        return;
+    }
+#else	
+	int line, column;
+	QString error;
     if(!dom.setContent(&file, &error, &line, &column))
     {
         msg("pmf_startup.xml: "+GString(error)+", line "+GString(line)+", column: "+GString(column));
         file.close();
         return;
     }
+#endif	
     file.close();
 
     GXml fXml;

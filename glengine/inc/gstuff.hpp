@@ -62,12 +62,12 @@ class GStuff
 public:
     GStuff(){}
     //static GString getTxt(GString definer);
-    VCExport static GString format(GString in, unsigned long maxLng = 100, char cut = ' ');
+    VCExport static GString format(GString in, signed long maxLng = 100, char cut = ' ');
     VCExport static void dormez(int seconds);
     VCExport static GString formatPath(GString path);
-    VCExport int shred(GString in, unsigned long maxLng = 100, char cut1 = ' ', char cut2 = ',');
+    VCExport int shred(GString in, signed long maxLng = 100, char cut1 = ' ', char cut2 = ',');
     VCExport int lineCount();
-    VCExport GString getLine(unsigned long i);
+    VCExport GString getLine(signed long i);
     VCExport static void sendMsg(GString msg);
     VCExport static void setBit(int &store, int val){ store |= 1 << val;}
     VCExport static void resetBit(int &store, int val){ store &= ~(1 << val); }
@@ -95,8 +95,8 @@ public:
     VCExport static GString encryptDecrypt(GString toEncrypt);
     //VCExport static unsigned char* encryptDecrypt(unsigned char* toEncrypt);
     //VCExport static std::string GStuff::base64_decode(std::string const& encoded_string);
-    VCExport static int base64_decode(char *in, size_t inLen, unsigned char *out, size_t *outLen);
-    VCExport static int base64_encode(char *in, size_t inLen, unsigned char *out, size_t *outLen);
+    VCExport static int base64_decode(unsigned char *in, long inLen, unsigned char *out, long *outLen);
+    VCExport static int base64_encode(unsigned char *in, long inLen, unsigned char *out, long *outLen);
     VCExport static GString GetTime();
     VCExport static GString TableNameFromStmt(GString stmt);
     VCExport static GString WhereClauseFromStmt(GString stmt);
@@ -111,6 +111,8 @@ public:
     VCExport static GString tabName(GString table, bool hasContext = false);
     VCExport static GString tabSchema(GString table, bool hasContext = false);
     VCExport static GString tabContext(GString table);    
+	VCExport static GString GetEnv(GString env);
+
 
 
 private:

@@ -243,7 +243,7 @@ static GString _DBTEMPLATE    = "DbTemplate";
 {
 
   public:              
-    IDSQL(QObject *parent = nullptr){} //short commit = 1, short setEmbrace = 1, short charForBit = 3
+    IDSQL(QObject *parent = nullptr){ PMF_UNUSED(parent); } //short commit = 1, short setEmbrace = 1, short charForBit = 3
     //IDSQL( IDSQL const & )  {  }
     virtual ~IDSQL()
     {
@@ -312,7 +312,7 @@ static GString _DBTEMPLATE    = "DbTemplate";
 
 
     virtual void setCharForBit(int val) = 0;
-    virtual GString descriptorToFile( GString cmd, GString &blobFile, int * outSize ) = 0;
+    virtual GString descriptorToFile( GString cmd, GString &blobFile, long * outSize ) = 0;
     virtual void setReadUncommitted(short readUncommitted = 1) = 0;
     virtual short bindIt(GString bndFile, GString database, GString user, GString pwd, GString msgFile) = 0;
 
@@ -372,7 +372,7 @@ static GString _DBTEMPLATE    = "DbTemplate";
     virtual int tableIsEmpty(GString tableName) = 0;
     virtual int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause) = 0;
     virtual GString setEncoding(GString encoding) = 0;
-    virtual GString allPurposeFunction(GKeyVal * pKeyVal) = 0;
+    virtual GString allPurposeFunction(GKeyVal * pKeyVal, GKeyVal * retKeyVal = NULL) = 0;
     virtual void getAvailableEncodings(GSeq <GString> *encSeq) = 0;
     virtual GString reconnect(CON_SET *pCS) = 0;
     virtual GString tabSchema(GString table) = 0;

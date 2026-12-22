@@ -297,7 +297,7 @@ void EditConn::resetColorClicked()
     //setColorFromString("");
     m_pNewCS->Color = "";
     msg("Color has been reset");
-    m_iHasChanged;
+    m_iHasChanged = 1;
 }
 
 void EditConn::testConnClicked()

@@ -171,8 +171,18 @@ public:
         tmp->item = newVal;
         return 0;
     }
+    /*
+    VCExport bool crsInit(){
+        if (first == NULL) return false;
+        crs = first;
+        return true;
+    }
+    */
+
     VCExport  Type initCrs(){
-        crs = first; return crs->item;
+        if (first == NULL) return NULL;
+        crs = first;
+        return crs->item;
     }
 
     VCExport  int nextCrs(){

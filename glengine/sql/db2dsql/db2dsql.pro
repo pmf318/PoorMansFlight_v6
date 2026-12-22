@@ -84,13 +84,20 @@ win32-g++{
 QMAKE_EXTRA_TARGETS+=bindtarget
 win32{
 
-	bindtarget.target=PMF$${PMF_VERSION}.cpp
+       # SOURCES += PMF$${PMF_VERSION}W.cpp
+message(++++Building win32)
+        bindtarget.target=PMF$${PMF_VERSION}W.cpp
         bindtarget.commands = gen_bnd.cmd $$db $${PMF_VERSION}W $$uid $$pwd
 	bindtarget.depends = FORCE
 	bindtarget.CONFIG += no_link
 	bindtarget.variable_out = SOURCES
+	PRE_TARGETDEPS += PMF$${PMF_VERSION}W.cpp
+	SOURCES += PMF$${PMF_VERSION}W.cpp
+
+
 }
 unix:!macx{
+message(++++Building NOT MAC)
         bindtarget.target=PMF$${PMF_VERSION}L.cpp
         bindtarget.commands = ./precomp $$db PMF$${PMF_VERSION}L ../../../plugins $$uid $$pwd
 #	bindtarget.depends = FORCE
@@ -98,13 +105,16 @@ unix:!macx{
 }
 
 win32{
-	PRE_TARGETDEPS+=PMF$${PMF_VERSION}.cpp
+message(++++PreTarget win32)
+
 #        QMAKE_POST_LINK=del "PMF$${PMF_VERSION}W.*"
 	QMAKE_POST_LINK+=del "..\..\..\plugins\db2dsql.exp"	
         QMAKE_POST_LINK+=del "..\..\..\plugins\db2dsql.a"
 	QMAKE_POST_LINK+=del "..\..\..\plugins\db2dsql.lib"	
+
 }
 unix:!macx{
+message(++++PreTarget NOT MAC)
         PRE_TARGETDEPS+=PMF$${PMF_VERSION}L.cpp
 ##	QMAKE_POST_LINK=rm PMF$${PMF_VERSION}L.*
 }
@@ -118,6 +128,8 @@ unix{
 }
 win32{
 	INCLUDEPATH += $$(DB2PATH)/include
+	message(++++++++DB2PATH: $$(DB2PATH))
+	message(++++++++INCPATH: $$(INCLUDEPATH))
 }
 
 
@@ -126,7 +138,9 @@ INCLUDEPATH += ../../inc
 CONFIG += qt
 
 win32{
-        SOURCES += PMF$${PMF_VERSION}W.cpp
+#        system(python3 $$PWD/generator.py > PMF$${PMF_VERSION}W.cpp)
+#	PRE_TARGETDEPS += PMF$${PMF_VERSION}W.cpp
+#	SOURCES += PMF$${PMF_VERSION}W.cpp
 }
 unix:!macx{
         SOURCES += PMF$${PMF_VERSION}L.cpp

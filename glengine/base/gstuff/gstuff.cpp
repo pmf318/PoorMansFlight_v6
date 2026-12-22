@@ -37,7 +37,7 @@ GString encKey = "Abcdabcdabciabcdabcd";
 
 static time_t someTime;
 
-static const char* B64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+//static const char* B64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 static const int B64index[256] =
 {
@@ -57,12 +57,9 @@ static const std::string base64_chars =
              "abcdefghijklmnopqrstuvwxyz"
              "0123456789+/";
 
-static inline bool is_base64(unsigned char c) {    
-
-    unsigned char cx = c;
-    int isb = (isalnum(c) || (c == '+') || (c == '/') || (c == '\n'));
-
-  return (isalnum(c) || (c == '+') || (c == '/')|| (c == '\n'));
+static inline bool is_base64(unsigned char c)
+{
+    return (isalnum(c) || (c == '+') || (c == '/')|| (c == '\n'));
 }
 
 
@@ -89,9 +86,9 @@ GString GStuff::breakLongLine(GString txt, int maxLen)
     return txt+"\n";
 }
 
-GString GStuff::format(GString in, unsigned long maxLng, char cut)
+GString GStuff::format(GString in, signed long maxLng, char cut)
 {
-    unsigned long pos;
+    signed long pos;
     GString out, tmp, sep;
     if( in.length() <= maxLng ) return in;
     while (in.length() > maxLng )
@@ -122,11 +119,11 @@ GString GStuff::formatPath(GString path)
 #endif
     return path;
 }
-int GStuff::shred(GString in, unsigned long maxLng, char cut1, char cut2)
+int GStuff::shred(GString in, signed long maxLng, char cut1, char cut2)
 {
     lineSeq.removeAll();
 
-    unsigned long pos;
+    signed long pos;
     GString tmp, sep;
     if( in.length() <= maxLng ) return in;
     while (in.length() > maxLng )
@@ -180,14 +177,25 @@ void GStuff::splitString(GString in, char del, GSeq<GString> *outSeq)
     char *ptr;
     char *delimiter = new char[1];
     delimiter[0] = del;
+	
+	
+#ifdef MAKE_VC	
+	char* next_token;
+	ptr = strtok_s(in, delimiter, &next_token);
+    while(ptr != NULL)
+    {
+        outSeq->add(ptr);
+		ptr = strtok_s(NULL, delimiter, &next_token);
+    }	
+#else
     ptr = strtok(in, delimiter);
-
     while(ptr != NULL)
     {
         outSeq->add(ptr);
         ptr = strtok(NULL, delimiter);
     }
     delete[] delimiter;
+#endif	
 }
 
 int GStuff::lineCount()
@@ -195,10 +203,10 @@ int GStuff::lineCount()
     return lineSeq.numberOfElements();
 }
 
-GString GStuff::getLine(unsigned long i)
+GString GStuff::getLine(signed long i)
 {
     if( i < 1 ) i = 1;
-    if( i > lineSeq.numberOfElements() ) return "";
+    if( i > (signed long)lineSeq.numberOfElements() ) return "";
     return lineSeq.elementAtPosition(i);
 }
 void GStuff::dormez(int seconds)
@@ -226,7 +234,6 @@ void GStuff::sendMsg(GString msg)
     msngr->notify();
 
     msngr->detach(debObs);
-    delete debObs;
     delete msngr;
 }
 void GStuff::startStopwatch()
@@ -307,12 +314,12 @@ static const unsigned char charList[] = {
     66,66,66,66,66,66
 };
 
-int GStuff::base64_decode(char *in, size_t inLen, unsigned char *out, size_t *outLen)
+int GStuff::base64_decode(unsigned char *in, long inLen, unsigned char *out, long *outLen)
 {
-    char *end = in + inLen;
-    char iter = 0;
+    unsigned char *end = in + inLen;
+    unsigned char iter = 0;
     unsigned int buf = 0;
-    size_t len = 0;
+    long len = 0;
 
     int pos = 0;
 
@@ -354,17 +361,17 @@ int GStuff::base64_decode(char *in, size_t inLen, unsigned char *out, size_t *ou
     return 0;
 }
 //UNTESTED!
-int GStuff::base64_encode(char *in, size_t inLen, unsigned char *out, size_t *outLen)
+int GStuff::base64_encode(unsigned char *in, long inLen, unsigned char *out, long *outLen)
 {
-    char *end = in + inLen;
-    char iter = 0;
+    unsigned char *end = in + inLen;
+    unsigned char iter = 0;
     unsigned int buf = 0;
-    size_t len = 0;
+    long len = 0;
 
     int pos = 0;
 
     unsigned char invCharList[sizeof(charList)];
-    for (int i = 0; i < sizeof(charList); i++)
+    for ( unsigned long i = 0; i < sizeof(charList); i++)
     {
         invCharList[charList[i]] = i;
     }
@@ -409,7 +416,7 @@ int GStuff::base64_encode(char *in, size_t inLen, unsigned char *out, size_t *ou
 
 GString GStuff::setDbQuotes(GString in)
 {
-    if(in[1UL] == '\"' && in[in.length()] == '\"') return in;
+    if(in[1L] == '\"' && in[in.length()] == '\"') return in;
     return "\""+in+"\"";
 }
 
@@ -456,7 +463,7 @@ void GStuff::xorEncrypt(GString key, GString& txt, int txtLen)
 GString GStuff::encryptDecrypt(GString toEncrypt) {
     char key[10] = {'p', 'm', 'f', 'w', 'e', 'a', 'k', 'e', 'n', 'c'};
     GString out = toEncrypt;
-    for (int i = 1; i <= toEncrypt.length(); i++)
+    for (signed long i = 1; i <= toEncrypt.length(); i++)
     {
         out[i] = toEncrypt[i] ^ key[(i-1) % (sizeof(key) / sizeof(char))];
     }
@@ -488,7 +495,8 @@ GString GStuff::encryptToBase64(GString in)
 {
     if( !in.length() ) return in;
     char* data = new char[in.length()+1];
-    strncpy(data, (char*) in, in.length());
+    //strncpy(data, (char*) in, in.length());
+	GString::GStrncpy(data, (char*) in, in.length());
     GStuff::xorEncrypt(data, in.length());
     GString out = GStuff::base64_encode((unsigned char*) data, in.length());
     delete [] data;
@@ -498,8 +506,8 @@ GString GStuff::encryptToBase64(GString in)
 GString GStuff::decryptFromBase64(GString in)
 {
     unsigned char* data = new unsigned char[in.length()+1];
-    size_t outLen = in.length();
-    GStuff::base64_decode((char*)in, (size_t)in.length(), data, &outLen);
+    long outLen = in.length();
+    GStuff::base64_decode((unsigned char*)in, in.length(), data, &outLen);
     data[outLen] = 0;
     GStuff::xorEncrypt((char*)data, outLen);
     return data;
@@ -509,8 +517,8 @@ GString GStuff::decryptFromBase64(GString in)
 
 void GStuff::xor_encrypt(char *key, char *input, int n)
 {
-    int i;
-    int keyLength = strlen(key);
+    long i;
+    long keyLength = (long)strlen(key);
     for( i = 0 ; i < n ; i++ )
     {
         input[i]=input[i]^key[i%keyLength];
@@ -521,7 +529,7 @@ GString GStuff::encryptPwd(GString txt)
 {
     int len = txt.length();
     char * buf = new char[len+1];
-    strncpy( buf, txt, len );
+    GString::GStrncpy( buf, txt, len );
     xor_encrypt(encKey, buf, len);
     return GString(len) + ":"+GString(buf, len);
 
@@ -558,15 +566,15 @@ GString GStuff::TableNameFromStmt(GString stmt)
         if( words.elementAtPosition(pos).upperCase() == "FROM" ) break;
     }
     if( pos == 0 ) return "";
-    if( words.numberOfElements() >= pos+1 && words.elementAtPosition(pos+1).occurrencesOf("."))
+    if( (int)words.numberOfElements() >= pos+1 && words.elementAtPosition(pos+1).occurrencesOf("."))
     {
         return words.elementAtPosition(pos+1);
     }
-    else if( words.numberOfElements() >= pos+3 && words.elementAtPosition(pos+2) == ".")
+    else if( (int)words.numberOfElements() >= pos+3 && words.elementAtPosition(pos+2) == ".")
     {
         return words.elementAtPosition(pos+1) + words.elementAtPosition(pos+2) + words.elementAtPosition(pos+3);
     }
-    else if( words.numberOfElements() >= pos+1 ) return words.elementAtPosition(pos+1);
+    else if( (int)words.numberOfElements() >= pos+1 ) return words.elementAtPosition(pos+1);
 
     return "";
 }
@@ -664,16 +672,16 @@ std::string GStuff::base64_encode(unsigned char const* bytes_to_encode, unsigned
 }
 
 std::string GStuff::base64_decode(std::string const& encoded_string) {
-    int in_len = encoded_string.size();
-    int i = 0;
-    int j = 0;
-    int in_ = 0;
+    long in_len = (long) encoded_string.size();
+    long i = 0;
+    long j = 0;
+    long in_ = 0;
     unsigned char char_array_4[4], char_array_3[3];
     std::string ret;
 
-    if("_in: %i, isB64: %i\n", in_, is_base64(encoded_string[in_]));
-    unsigned char cx = encoded_string[in_];
-    int isb = is_base64(encoded_string[in_]);
+    //printf("_in: %i, isB64: %i\n", in_, is_base64(encoded_string[in_]));
+    //unsigned char cx = encoded_string[in_];
+    //int isb = is_base64(encoded_string[in_]);
 
 
     while (in_len-- && ( encoded_string[in_] != '=') && is_base64(encoded_string[in_]))
@@ -687,7 +695,7 @@ std::string GStuff::base64_decode(std::string const& encoded_string) {
 
         if (i ==4) {
             for (i = 0; i <4; i++)
-                char_array_4[i] = base64_chars.find(char_array_4[i]);
+                char_array_4[i] = (unsigned char) base64_chars.find(char_array_4[i]);
 
             char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
             char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
@@ -704,7 +712,7 @@ std::string GStuff::base64_decode(std::string const& encoded_string) {
             char_array_4[j] = 0;
 
         for (j = 0; j <4; j++)
-            char_array_4[j] = base64_chars.find(char_array_4[j]);
+            char_array_4[j] = (unsigned char)base64_chars.find(char_array_4[j]);
 
         char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
         char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
@@ -729,7 +737,7 @@ void GStuff::convToSQL(GString& input)
     char * out = new char[input.length() + 1 + occ];
     out[input.length() + occ] = '\0';
 
-    strcpy( in, (char*) input );
+    GString::GStrcpy( in, (char*) input );
     in[input.length()] = 0;
 
     char *inPtr, *outPtr;
@@ -852,14 +860,13 @@ int GStuff::runWinCmd(const char* cmd, GString& res, GString& err)
 int GStuff::runSystemCmd(GString cmd, GString &res, GString &err)
 {
     res = err = "";
-    std::array<char, 128> buffer;
-    std::string result;
 #ifdef MAKE_VC
 	//std::unique_ptr<FILE, decltype(&_pclose)> pipe(_popen(cmd, "r"), _pclose);
 	GStuff::runWinCmd(cmd, res, err);
 #else
+    std::array<char, 128> buffer;
+    std::string result;	
     std::unique_ptr<FILE, decltype(&pclose)> pipe(popen(cmd, "r"), pclose);
-
     if (!pipe) {
         err = "Cannot open pipe";
         return 1;
@@ -911,6 +918,22 @@ int GStuff::splitTableName(GString table, GSeq <GString> *dataSeq)
     return dataSeq->numberOfElements();
 }
 
+GString GStuff::GetEnv(GString env)
+{
+	GString ret = "";
+	#ifdef MAKE_VC
+		char* buf = nullptr;
+		size_t sz = 0;
+		if (_dupenv_s(&buf, &sz, (char*) env) == 0 && buf != nullptr)
+		{
+			ret = buf;
+			free(buf);
+		}		
+	#else
+		ret = getenv(env);
+	#endif
+	return ret;
+}
 
 /***
 GString stdStuff::getTxt(GString definer)

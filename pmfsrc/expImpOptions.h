@@ -52,6 +52,7 @@ class ExpImpOptions : public QDialog
         TYP_ALL,
         TYP_LOAD,
         TYP_CSV,
+        TYP_PGSQL,
         TYP_MARIA
     };
     enum Mode

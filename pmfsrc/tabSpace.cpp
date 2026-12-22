@@ -75,7 +75,8 @@ void TabSpace::reduceMaxClicked()
         return;
     }
     GString msg = "This will run 'ALTER TABLESPACE [TableSpace] REDUCE MAX' which should reclaim unused space.\nContinue?";
-    if( QMessageBox::question(this, "PMF", msg, "Yes", "No", 0, 1) != 0 ) return;
+    if( QMessageBox::question(this, "PMF", msg, QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return;
+	
     for(int i= 0; i< selected.count();i++)
     {
         QModelIndex index = selected.at(i);

@@ -355,7 +355,7 @@ void ExtSQL::createCommands()
 
 GString ExtSQL::validPart(GString txt)
 {
-    int pos = 0;
+    signed long pos = 0;
     bool inBlock = false;
     while( pos < txt.length() )
     {
@@ -576,7 +576,7 @@ void ExtSQL::keyReleaseEvent(QKeyEvent *event)
     }
 }
 
-int ExtSQL::findText(int offset)
+int ExtSQL::findText(int )
 {    
     findLE->setStyleSheet("");
     GString textToFind = findLE->text();

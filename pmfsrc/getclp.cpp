@@ -265,7 +265,7 @@ void Getclp::writeForKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile * outFile, Options
 {
     int count = 0;
     IDX_INFO* pIdx;
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_FORKEY  ) continue;
@@ -276,7 +276,7 @@ void Getclp::writeForKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile * outFile, Options
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_FKEYSTMT);
 
     writeToUtf8File(outFile, "\t\t<foreign_keys>");
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_FORKEY ) continue;
@@ -301,7 +301,7 @@ void Getclp::writePrimKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, Options
 {
     IDX_INFO* pIdx;
     int count = 0;
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_PRIM  ) continue;
@@ -314,7 +314,7 @@ void Getclp::writePrimKeyInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, Options
     int writeSysIdx = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_SYSIDX);
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_PKEYSTMT);
     int writeSchema = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_PKEYSCHEMA);
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type != DEF_IDX_PRIM ) continue;
@@ -347,7 +347,7 @@ void Getclp::writeIdxInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, OptionsTab 
     int writeSysIdx = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_SYSIDX);
     int writeCreateStmt = pOptTab->getCheckBoxValue(XMLDDL_GROUPNAME, XMLDDL_WRITE_IDXSTMT);
 
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int) idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM ) continue;
@@ -358,7 +358,7 @@ void Getclp::writeIdxInfo(GSeq <IDX_INFO*> * idxSeq, QFile *outFile, OptionsTab 
     GString entry;
     writeToUtf8File(outFile, "\t\t<indexes>");
 
-    for( int i = 1; i <= idxSeq->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq->numberOfElements(); ++i )
     {
         pIdx = idxSeq->elementAtPosition(i);
         if( pIdx->Type == DEF_IDX_FORKEY || pIdx->Type == DEF_IDX_PRIM ) continue;        
@@ -658,7 +658,7 @@ void Getclp::writeSeqToFile(QFile *outFile, GSeq <GString> *entry, GString tag)
     if( entry->numberOfElements() > 0 )
     {
         writeToUtf8File(outFile, "\t\t<"+tag+"s>");
-        for( int i = 1; i <= entry->numberOfElements(); ++i )
+        for( int i = 1; i <= (int)entry->numberOfElements(); ++i )
         {
             //key = entry->elementAtPosition(i).removeAll('\n');
             key = linesToSingleLine(entry->elementAtPosition(i));
@@ -743,7 +743,7 @@ short Getclp::fillLB()
     GSeq <IDX_INFO*> idxSeq = m_pDSQL->getIndexeInfo(iTableName);
     out += "-- Primary keys --\n";
     in = "";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_PRIM ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }
@@ -751,7 +751,7 @@ short Getclp::fillLB()
 
     in = "";
     out += "-- Foreign keys --\n";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_FORKEY ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }
@@ -759,7 +759,7 @@ short Getclp::fillLB()
 
     out += "-- Indexes --\n";
     in = "";
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         if( idxSeq.elementAtPosition(i)->Type == DEF_IDX_DUPL || idxSeq.elementAtPosition(i)->Type == DEF_IDX_UNQ ) in += idxSeq.elementAtPosition(i)->Stmt+"\n";
     }

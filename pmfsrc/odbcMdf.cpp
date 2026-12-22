@@ -137,7 +137,7 @@ void OdbcMdf::okClicked()
     GString fileName    = fileNameLE->text();
     GString description = descriptionLE->text();
 
-    bool rc;
+
     /*
     boolean rc = SQLConfigDataSource (NULL, ODBC_CONFIG_SYS_DSN, driver, "DSN="+dsn+"\0CREATE_DB="+fileName+"\00");
     if( rc )   QMessageBox::information(this, "Missing plugins", "fail(1)");
@@ -163,6 +163,7 @@ void OdbcMdf::okClicked()
 //    if( rc )   QMessageBox::information(this, "Missing plugins", "fail(2)");
 //    InstallerError();
 #ifdef MAKE_VC
+    bool rc;
     QMessageBox::information(this, "Missing plugins", "start(1)");
     SQLConfigDataSource ((HWND)QWidget::winId(), ODBC_ADD_SYS_DSN, "SQL Server", "DSN=Test\0Server=localhost\\SQLExpress\00");
     InstallerError();

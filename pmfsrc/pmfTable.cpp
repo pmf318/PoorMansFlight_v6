@@ -46,7 +46,7 @@ int PmfTable::init()
     }
     else m_pDSQL->getColSpecs(m_fullTableName, &m_colDescSeq);
 
-    for(int i = 1; i <= m_colDescSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)m_colDescSeq.numberOfElements(); ++i)
     {
         m_colSeq.add(new PmfColumn(m_colDescSeq.elementAtPosition(i)));
     }
@@ -89,13 +89,13 @@ int PmfTable::columnCount()
 
 PmfColumn* PmfTable::column(int i)
 {
-    if( i <= 0 || i > m_colSeq.numberOfElements() ) return NULL;
+    if( i <= 0 || i > (int)m_colSeq.numberOfElements() ) return NULL;
     return m_colSeq.elementAtPosition(i);
 }
 
 PmfColumn* PmfTable::column(GString colName)
 {
-    for(int i = 1; i <= m_colSeq.numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_colSeq.numberOfElements(); ++i )
     {
         if( m_colSeq.elementAtPosition(i)->colName() == colName ) return m_colSeq.elementAtPosition(i);
     }
@@ -164,7 +164,7 @@ int PmfTable::uniqueColCount()
 
 GString PmfTable::uniqueColName(int i)
 {
-    if( i < 1 || i > m_unqColNameSeq.numberOfElements() ) return "";
+    if( i < 1 || i > (int)m_unqColNameSeq.numberOfElements() ) return "";
     return m_unqColNameSeq.elementAtPosition(i);
 }
 

@@ -142,7 +142,7 @@ void AddDatabaseHost::CreateDisplay(int mode)
         testConnBt->show();
         grid->addWidget(testConnBt, row, 4);
 #ifdef MAKE_VC
-        m_pPwdCmdLE->setPlaceholderText("[Path to]\some.[EXE, CMD, BAT, PS1,...] myParam1 myParam2 ...");
+        m_pPwdCmdLE->setPlaceholderText("[Path to]/some.[EXE, CMD, BAT, PS1,...] myParam1 myParam2 ...");
 #else
         m_pPwdCmdLE->setPlaceholderText("[Path to]/myCommand myParam1 myParam2 ...");
 #endif
@@ -298,7 +298,7 @@ void AddDatabaseHost::OKClicked()
     GString defaultPort;
     if( m_pDSQL->getDBTypeName() == _POSTGRES ) defaultPort = "5432";
     else if( m_pDSQL->getDBTypeName() == _MARIADB ) defaultPort = "3306";
-    for(int i = 1; i <= m_pConSetList->numberOfElements(); ++i )
+    for(int i = 1; i <= (int)m_pConSetList->numberOfElements(); ++i )
     {
         GString port = m_pPortLE->text();
         if(port.strip().length() == 0) port = defaultPort;
@@ -320,7 +320,7 @@ void AddDatabaseHost::OKClicked()
 
 
     msg("Found "+GString(m_pConSetList->numberOfElements())+" databases");
-    for( int i = 1; i <= m_pConSetList->numberOfElements(); ++i )
+    for( int i = 1; i <= (int)m_pConSetList->numberOfElements(); ++i )
     {
         pCS = m_pConSetList->elementAtPosition(i);
         allConnSeq->addToList(pCS->Type, pCS->DB.strip("\'"), pCS->Host, pCS->UID, pCS->PWD, pCS->Port, pCS->PwdCmd, options, "");

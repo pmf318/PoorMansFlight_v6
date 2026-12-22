@@ -52,6 +52,7 @@ signals:
     void schemaSelection(QString schema);
 
 private:
+    QWidget *m_pParent;
     QListWidget* tableLB;
     PmfSchemaCB * schemaCB;
     QComboBox * contextCB;

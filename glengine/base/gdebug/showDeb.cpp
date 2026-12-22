@@ -16,7 +16,7 @@
 
 ShowDeb::ShowDeb(QWidget *parent, GDebug *pGDeb)
 {
-
+    m_pParent = parent;
     m_pGDebug = pGDeb;
     this->resize(600, 400);
     QBoxLayout *topLayout = new QVBoxLayout(this);

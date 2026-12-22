@@ -71,7 +71,7 @@ int GServer::httpGet(int argc, char **argv)
     int sendret;
     int iRecv;
     int iResponseLength=0;
-    int offset;
+    size_t offset;
     DWORD dw;
     string res2;
     char recvBuffer[BUFFER_LEN]={0};
@@ -139,7 +139,7 @@ int GServer::httpGet(int argc, char **argv)
     request+=argv[1];
     request+=lb;
     printf("%s",request.c_str());
-    sendret=send(server1,request.c_str(),request.length(),0);
+    sendret=send(server1,request.c_str(), (int)request.length(),0);
     if(sendret==-1)
     {
         printf(snsn,"send() failed");
@@ -172,7 +172,7 @@ int GServer::httpGet(int argc, char **argv)
     if(offset!=string::npos)
     {
         res2.assign(response,offset,response.size());
-        if(WriteFile(fhand,res2.data(),res2.size(),&dw,0)==0)
+        if(WriteFile(fhand,res2.data(), (int)res2.size(),&dw,0)==0)
         {
             printf(snsn,"WriteFile() failed");
             goto cleanup;

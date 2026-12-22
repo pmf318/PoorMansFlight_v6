@@ -167,7 +167,7 @@ void NewIndex::newIndClicked()
 {
     if( GString(indNameLE->text() ) == iTabSchema && !priRB->isChecked() )
     {
-        if( QMessageBox::warning(this, "PMF", "Really use this index name?", "Yes", "No", 0, 1) ) return;
+        if( QMessageBox::warning(this, "PMF", "Really use this index name?", QMessageBox::Yes, QMessageBox::No) == QMessageBox::No)  return;
     }
 
     if( !GString(indNameLE->text()).length() && !priRB->isChecked() )
@@ -177,8 +177,7 @@ void NewIndex::newIndClicked()
     }
     GString cols = createIndexCols();
     if( !cols.length() ) return;
-
-    if( QMessageBox::information(this, "PMF", "Creating index "+GString(indNameLE->text())+"\n"+GStuff::format(cols, 80, '+')+"\non table "+iTabSchema+"."+iTabName+"\nContinue?", "Yes", "No", 0, 0, 1) ) return;
+	if( QMessageBox::question(this, "PMF", "Creating index "+GString(indNameLE->text())+"\n"+GStuff::format(cols, 80, '+')+"\non table "+iTabSchema+"."+iTabName+"\nContinue?", QMessageBox::Yes, QMessageBox::No) == QMessageBox::No ) return;
 
     timer->start( 200 );
     aThread = new CreateIndexThread;

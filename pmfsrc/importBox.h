@@ -53,6 +53,7 @@ enum IMPORT_TYPE
     IMP_FILE_DEL,
     IMP_FILE_WSF,
     IMP_FILE_PSQL_OWN,
+    IMP_FILE_PSQL_ZIP,
     IMP_FILE_CSV,
     IMP_FILE_MARIADB,
     IMP_FILE_UNKNOWN
@@ -148,7 +149,7 @@ private:
     int m_iHideSysTables;
     int hasGeneratedColumns();
 
-    GString createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line, GString path);
+    GString createPgsqlOwnInsertCmd(PmfTable * pmfTable, GString line);
     GString createPgsqlCsvInsertCmd(GString path, PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile, int textAsFile);
 
     GString createDb2CsvInsertCmd(PmfTable * pmfTable, GString line, GString delim, int byteaAsFile, int xmlAsFile);
@@ -157,6 +158,7 @@ private:
     int loadFileIntoBuf(GString fileName, GString path, GString* data);
     int runCsvChecks(PmfTable * pmfTable, GString line, GString delim);
     void startMariadbImport();
+    GString readFromCompressedSource(GString inputFile);
 //    void runSqlInserts(GFile *fIn, PmfTable* pmfTable, int commitCount,  GString delim, int byteaAsFile, int xmlAsFile, int header);
 //    void runSqlInserts(IMPORT_TYPE type);
     void deb(GString fnName, GString txt);

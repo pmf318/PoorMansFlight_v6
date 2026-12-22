@@ -45,9 +45,10 @@ void GThread::setAlive(int alive)
 
 void GThread::tm(GString msg)
 {
+    (void) msg;
       //printf("GThread[%i] > %s\n", m_iMyInstance, (char*)msg);
       #ifdef MAKE_VC
-        flushall();
+        _flushall();
       #endif
 }
 /********************************************************************

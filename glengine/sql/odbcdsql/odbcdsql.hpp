@@ -18,12 +18,11 @@
 #endif
 
 
-//#ifndef _IDSQL_
+#ifndef _IDSQL_
 #include <idsql.hpp>
+#endif
+
 #include <growhdl.hpp>
-//#endif
-
-
 #include <sql.h>
 #include <sqlext.h>
 
@@ -153,7 +152,7 @@
       ODBCDB m_odbcDB;
       GString m_strDB, m_strUID, m_strPWD, m_strNode, m_strHost, m_strPort, m_strCltEnc;
       signed int m_iNumberOfColumns;
-      unsigned long m_iNumberOfRows;
+      long m_iNumberOfRows;
 
       unsigned long m_ulMaxRows;
       unsigned long m_ulFetchedRows;
@@ -196,7 +195,7 @@
       GString m_strLastError;
 	  int     m_iLastSqlCode;
       void freeStmt(SQLHSTMT);
-      int writeToFile(GString fileName, char** buf, int len);
+      long writeToFile(GString fileName, char** buf, long len);
       int handleLobsAndXmls(int col, GString * out, int getFullXML, short* isNull);
 	  void handleDateTimeString(GString &in);
 
@@ -275,7 +274,7 @@
 	
 	VCExport int getAllTables(GSeq <GString > * tabSeq, GString filter = "");
 
-    VCExport GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
+    VCExport GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
 
 	VCExport signed long getCost();
     VCExport void setStopThread(int stop){PMF_UNUSED(stop);}
@@ -363,7 +362,7 @@
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal){ return "";}
+    VCExport GString allPurposeFunction(GKeyVal * , GKeyVal * ){ return "";}
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

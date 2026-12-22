@@ -80,7 +80,7 @@ DSQLPlugin& DSQLPlugin::operator= (DSQLPlugin const& in)
     }
     return *this;
 }
-DSQLPlugin::DSQLPlugin(GString dbName, GString file, QObject *parent )
+DSQLPlugin::DSQLPlugin(GString dbName, GString file, QObject * )
 {
     //setPathEnvironment();
     m_dsqlPluginCounter++;
@@ -548,7 +548,7 @@ void DSQLPlugin::setCharForBit(int val)
     return m_pIDSQL->setCharForBit(val);
 }
 
-GString DSQLPlugin::descriptorToFile( GString cmd, GString &blobFile, int * outSize )
+GString DSQLPlugin::descriptorToFile( GString cmd, GString &blobFile, long * outSize )
 {
     return m_pIDSQL->descriptorToFile(cmd, blobFile, outSize);
 }
@@ -788,9 +788,9 @@ int DSQLPlugin::deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int ro
     return m_pIDSQL->deleteViaFetch(tableName, colSeq, rowCount, whereClause);
 }
 
-GString DSQLPlugin::allPurposeFunction(GKeyVal * pKeyVal)
+GString DSQLPlugin::allPurposeFunction(GKeyVal * pKeyVal, GKeyVal * retKeyVal)
 {
-    return m_pIDSQL->allPurposeFunction(pKeyVal);
+    return m_pIDSQL->allPurposeFunction(pKeyVal, retKeyVal);
 }
 
 GString DSQLPlugin::setEncoding(GString encoding)

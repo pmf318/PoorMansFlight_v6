@@ -17,6 +17,7 @@
 #include <gdebug.hpp>
 #include <gfile.hpp>
 #include <gstuff.hpp>
+#include <gfile.hpp>
 
 
 
@@ -209,7 +210,7 @@ GString mariaDB::connect(CON_SET * pCs)
     return this->connect(pCs->DB, pCs->UID, pCs->PWD, pCs->Host, pCs->Port);
 }
 
-GString mariaDB::reconnect(CON_SET *pCS)
+GString mariaDB::reconnect(CON_SET *)
 {
     return connect(m_strDB, m_strUID, m_strPWD, m_strHost, m_strPort);
 }
@@ -223,7 +224,7 @@ int mariaDB::disconnect()
     m_mariaSql = mysql_init(NULL);
 	return 0;
 }
-GString mariaDB::initAll(GString message, long maxRows,  int getLen)
+GString mariaDB::initAll(GString message, long maxRows,  int )
 {    
     deb("::initAll, start. msg: "+message);
     deb("::initAll, connecting...");
@@ -506,7 +507,7 @@ GString mariaDB::hostVariable(int col)
 
 
 
-GString mariaDB::currentCursor(GString filter, GString command, long curPos, short commitIt, GSeq <GString> *fileList, GSeq <long> *lobType)
+GString mariaDB::currentCursor(GString filter, GString command, long curPos, short , GSeq <GString> *, GSeq <long> *)
 {
     deb(__FUNCTION__, "filter: "+filter+", cmd: "+command);
     int rc;
@@ -616,7 +617,7 @@ int mariaDB::loadFileIntoBuf(GString fileName, unsigned char** fileBuf, unsigned
     FILE * f;
     //Apparently CR/LF is not counted in fread.
     //Even XML sources should be opened with "rb".
-    f = fopen(fileName, "rb");
+    f = GFile::gFopen(fileName, "rb");
     if( f != NULL )
     {
         deb("::loadFileIntoBuf reading file....");
@@ -649,7 +650,7 @@ long mariaDB::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lobT
 
 
     char* aQuery = (char*) cmd;
-    if (mysql_stmt_prepare(stmt, aQuery, strlen(aQuery)))
+    if (mysql_stmt_prepare(stmt, aQuery, (int)strlen(aQuery)))
     {
         return sqlCode();
     }
@@ -659,7 +660,7 @@ long mariaDB::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lobT
     unsigned char   **fileBuf = new unsigned char* [fileSeq->numberOfElements()];
     unsigned long   *fileSize = new unsigned long[fileSeq->numberOfElements()];
 
-    for( int i = 0; i < fileSeq->numberOfElements(); ++i )
+    for( int i = 0; i < (int)fileSeq->numberOfElements(); ++i )
     {
         loadFileIntoBuf(fileSeq->elementAtPosition(i+1), &(fileBuf[i]), &(fileSize[i]));
         bind[i].buffer_type= static_cast<enum_field_types>(lobType->elementAtPosition(i+1));
@@ -676,7 +677,7 @@ long mariaDB::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lobT
         return sqlCode();
     }
 
-    MYSQL_RES* aRes = mysql_stmt_result_metadata(stmt);
+    //MYSQL_RES* aRes = mysql_stmt_result_metadata(stmt);
 
     my_bool aBool = 1;
     mysql_stmt_attr_set(stmt, STMT_ATTR_UPDATE_MAX_LENGTH, &aBool);
@@ -699,7 +700,7 @@ long mariaDB::uploadBlob(GString cmd, GSeq <GString> *fileSeq, GSeq <long> *lobT
     return 0;
 }
 
-GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, int * outSize )
+GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, long * outSize )
 {
     deb("::descriptorToFile, cmd: "+cmd);
 
@@ -715,7 +716,7 @@ GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, int * outSize
 
 
     char* aQuery = (char*) cmd;
-    if (mysql_stmt_prepare(stmt, aQuery, strlen(aQuery)))
+    if (mysql_stmt_prepare(stmt, aQuery, (long)strlen(aQuery)))
     {
         deb("::descriptorToFile, err(1):"+sqlError());
         return sqlError();
@@ -801,11 +802,11 @@ GString mariaDB::descriptorToFile( GString cmd, GString &blobFile, int * outSize
     return sqlError();
 }
 
-int mariaDB::writeToFile(GString fileName, char** buf, int len)
+long mariaDB::writeToFile(GString fileName, char** buf, long len)
 {
     FILE * f;
-    f = fopen(fileName, "wb");
-    int written = fwrite(*buf,1,len,f);
+    f = GFile::gFopen(fileName, "wb");
+    long written = (long)fwrite(*buf,1, len,f);
     fclose(f);
 	fprintf(stdout, " writeToFile, written %d \n",(int) written);
     return written;
@@ -865,7 +866,7 @@ int mariaDB::getDataBases(GSeq <CON_SET*> *dbList)
 {
     CON_SET * pCS;
     this->initAll("select distinct(table_schema) from information_schema.tables where table_type = 'BASE TABLE' order by table_schema;");
-    for( int i = 1; i <= this->numberOfRows(); ++i )
+    for( int i = 1; i <= (int)this->numberOfRows(); ++i )
     {
         pCS = new CON_SET;
         pCS->init();
@@ -1054,7 +1055,7 @@ int mariaDB::getTriggers(GString table, GString *text)
 {
     *text = "";
     GSeq <GString> trgSeq = getTriggerSeq(table);
-    for(int i = 1; i <= trgSeq.numberOfElements(); ++i)
+    for(int i = 1; i <= (int)trgSeq.numberOfElements(); ++i)
     {
         *text += "\n-- Trigger #"+GString(i)+":\n"+trgSeq.elementAtPosition(i);
     }
@@ -1306,7 +1307,7 @@ int mariaDB::getUniqueCols(GString table, GSeq <GString> * colSeq)
     GSeq <IDX_INFO*> idxSeq = getIndexeInfo(table);
 
     IDX_INFO * pIdx;
-    for( int i = 1; i <= idxSeq.numberOfElements(); ++i )
+    for( int i = 1; i <= (int)idxSeq.numberOfElements(); ++i )
     {
         pIdx = idxSeq.elementAtPosition(i);
         if( pIdx->Type == DEF_IDX_PRIM || pIdx->Type == DEF_IDX_UNQ )
@@ -1397,7 +1398,7 @@ int mariaDB::uploadLongBuffer( GString cmd, GString data, int isBinary )
 GString mariaDB::cleanString(GString in)
 {
     if( in.length() < 2 ) return in;
-    if( in[1UL] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
+    if( in[1L] == '\'' && in[in.length()] == '\'' ) return in.subString(2, in.length()-2);
     return in;
 }
 int mariaDB::isLongTypeCol(int i)
@@ -1579,7 +1580,7 @@ GString mariaDB::getDdlForView(GString tableName)
     return "CREATE VIEW "+tabName(tableName)+" AS "+  cleanString(this->rowElement(1, 1).strip());
 }
 
-void mariaDB::setAutoCommmit(int commit)
+void mariaDB::setAutoCommmit(int )
 {
 }
 
@@ -1651,7 +1652,7 @@ int mariaDB::tableIsEmpty(GString tableName)
     return 0;
 }
 
-int mariaDB::deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause)
+int mariaDB::deleteViaFetch(GString tableName, GSeq<GString> *, int rowCount, GString whereClause)
 {
     GString cmd = "DELETE TOP ("+GString(rowCount)+") FROM "+tableName;
     if( whereClause.length() ) cmd += " WHERE "+whereClause;
@@ -1724,7 +1725,7 @@ GString mariaDB::getIdenticals(GString table, QWidget* parent, QListWidget *pLB,
         setSimpleColType(fld->type);
     }
     int blockSize = 2000;
-    unsigned long lns =0, perc = 0, pass = 1;
+    unsigned long  perc = 0;
     QProgressDialog * apd = NULL;
     apd = new QProgressDialog(GString("Searching in "+table), "Cancel", 0, blockSize, parent);
     apd->setWindowModality(Qt::WindowModal);

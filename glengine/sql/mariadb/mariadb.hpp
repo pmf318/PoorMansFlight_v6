@@ -50,7 +50,7 @@
 //************** Visual Age END *****************
 
 #ifndef MAKE_VC
-#include <my_global.h>
+//#include <my_global.h>
 #endif
 #include <mysql.h>
 
@@ -92,7 +92,7 @@ private:
     GString m_strDB, m_strUID, m_strPWD, m_strNode, m_strHost, m_strPort, m_strCltEnc;
 
     signed int m_iNumberOfColumns;
-    unsigned long m_iNumberOfRows;
+    long m_iNumberOfRows;
     int m_iIsConnected;
 
     unsigned long m_ulMaxRows;
@@ -130,7 +130,7 @@ private:
     void resetAllSeq();
     GString m_strLastError;
     int     m_iLastSqlCode;
-    int writeToFile(GString fileName, char** buf, int len);
+    long writeToFile(GString fileName, char** buf, long len);
     int handleLobsAndXmls(int col, GString * out, int getFullXML, short* isNull);
 
     int getIdentityColParams(GString table, int *seed, int * incr);
@@ -205,7 +205,7 @@ public:                              // Public section
 
     VCExport int getAllTables(GSeq <GString > * tabSeq, GString filter = "");
 
-    VCExport GString descriptorToFile( GString cmd, GString &blobFile, int * outSize );
+    VCExport GString descriptorToFile( GString cmd, GString &blobFile, long * outSize );
 
     VCExport signed long getCost();
     VCExport void setStopThread(int stop){PMF_UNUSED(stop);}
@@ -293,7 +293,7 @@ public:                              // Public section
     VCExport TABLE_PROPS getTableProps(GString tableName);
     VCExport int tableIsEmpty(GString tableName);
     VCExport int deleteViaFetch(GString tableName, GSeq<GString> * colSeq, int rowCount, GString whereClause);
-    VCExport GString allPurposeFunction(GKeyVal * pKeyVal){ return "";}
+    VCExport GString allPurposeFunction(GKeyVal * , GKeyVal * ){ return "";}
     VCExport GString setEncoding(GString encoding);
     VCExport void getAvailableEncodings(GSeq<GString> *encSeq);
     VCExport GString reconnect(CON_SET *pCS);

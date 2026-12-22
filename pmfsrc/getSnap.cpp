@@ -145,7 +145,7 @@ GetSnap::GetSnap(DSQLPlugin * pDSQL, Pmf *parent)
     filterLE->hide();
 	pluginLoaded = 0;
 
-    QRect r = parent->geometry();
+
     Helper::setGeometry(this, "showMonitorGeometry");
     //QSettings settings(_CFG_DIR, "pmf6");
     //this->restoreGeometry(settings.value("showMonitorGeometry").toByteArray());
@@ -230,7 +230,7 @@ void GetSnap::slotRightClick()
 		appID = mainLV->item(mainLV->currentItem()->row(), 0)->text();
 		appName = mainLV->item(mainLV->currentItem()->row(), 1)->text();
 		        
-		if( QMessageBox::information(this, "Force", "Force Application "+appName+" (AgentID "+appID+")?", "Yes", "No", 0, 0, 1) ) return;
+		if( QMessageBox::information(this, "Force", "Force Application "+appName+" (AgentID "+appID+")?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes) return;
         int erc = m_pDSQL->forceApp(appID.asInt());
 
 		if( erc ) tm("Force failed, erc: "+GString(erc));
@@ -268,8 +268,6 @@ void GetSnap::OKClicked()
 	mainLV = new QTableWidget(this);
 	grid->addWidget(mainLV, 1, 0, 1, 5);
 */
-   long erc;
-
 
    info->setText("");
    filterLE->hide();
@@ -311,7 +309,7 @@ void GetSnap::ExitClicked()
 
 void GetSnap::resetClicked()
 {
-    if( QMessageBox::information(this, "pmf", "Reset Monitors for "+m_pDSQL->currentDatabase()+"?", "Yes", "No", 0, 0, 1) ) return;    
+    if( QMessageBox::information(this, "pmf", "Reset Monitors for "+m_pDSQL->currentDatabase()+"?", QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton ) != QMessageBox::Yes ) return;    
     int rc = m_pApiPlg->resetMonitor();
     if( rc ) tm("Reset failed, rc: "+GString(rc)+", "+m_pApiPlg->SQLError());
     else OKClicked();

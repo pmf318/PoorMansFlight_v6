@@ -326,13 +326,13 @@ void TxtEdit::setUpper()
         QModelIndex idx = (m_pCompleter->model()->index(k, 0));
         GString s = GString(m_pCompleter->model()->data(idx).toString());
 
-        for(int i = 1; i <= words.numberOfElements(); ++i )
+        for(unsigned long i = 1; i <= words.numberOfElements(); ++i )
         {
             printf("Compare completer: %s <-> wordListElmt: %s\n", (char*) s.upperCase().strip().strip("\""), (char*)words.elementAtPosition(i).strip().strip("\""));
             if( words.elementAtPosition(i).strip().strip("\"").upperCase() == s.strip().upperCase().strip("\"") )
             {
                 printf("Found %s\n", (char*) s);
-                highlightWord(s, 0,0 );
+                highlightWord(s, 0 );
             }
         }
     }
@@ -487,7 +487,7 @@ void TxtEdit::formatTxt2()
     fillLineSeq(txt, &formattedSeq);
 
     GString out;
-    for(int i= 1; i <= formattedSeq.numberOfElements(); ++i )
+    for(unsigned long i= 1; i <= formattedSeq.numberOfElements(); ++i )
     {
         txt = formattedSeq.elementAtPosition(i);
         out += GStuff::breakLongLine(txt, 70);
@@ -768,7 +768,7 @@ int TxtEdit::findWordOccurrences(QString textToFind, int caseSensitive)
     return 0;
 }
 
-int TxtEdit::highlightWord(QString highlighText, int caseSensitive, int offset )
+int TxtEdit::highlightWord(QString highlighText, int offset )
 {
 
     if (document()) {

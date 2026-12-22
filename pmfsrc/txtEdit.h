@@ -27,7 +27,7 @@ public:
     void insertNewLine(GString  &txt, GString token, bool after = true);
     void fillLineSeq(GString txt, GSeq<GString> *outSeq);
     void readFilesFromDroppedList(QDropEvent *event);
-    int highlightWord(QString highlighText, int caseSensitive = 0, int offset = 0);
+    int highlightWord(QString highlighText, int offset = 0);
     int findWordOccurrences(QString textToFind, int caseSensitive);
     int nextFoundWord();
 
